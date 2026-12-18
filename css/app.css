@@ -101,7 +101,7 @@ td.c, th.c { text-align: center; font-variant-numeric: tabular-nums; }
 .logi ul.plain { font-size: 14px; margin-top: 2px; }
 
 /* 縦に並ぶページ（設定・準備中の画面） */
-.v-set, .v-ls { grid-template-rows: minmax(0, 1fr); }
+.v-set { grid-template-rows: minmax(0, 1fr); }
 .page { overflow: auto; display: flex; flex-direction: column; gap: 10px; padding-bottom: 20px; }
 .page > .card { flex: none; overflow: visible; }
 .page > .card .body { overflow: visible; }
@@ -173,6 +173,49 @@ td.c, th.c { text-align: center; font-variant-numeric: tabular-nums; }
 .it .c.ok { color: var(--ok); }
 .it .un { grid-column: 1 / -1; font-size: 12px; color: var(--danger); font-variant-numeric: tabular-nums; word-spacing: 2px; }
 .nb.dn { background: var(--hatch); color: var(--faint); border-style: dashed; }
+
+/* 授業: 縦は タブ・帯・生徒・下の段（メモ｜指名）。横は 左に生徒、右に メモと指名 */
+.v-ls { grid-template-rows: auto auto minmax(0, 1.25fr) minmax(0, 1fr); grid-template-areas: "tabs" "strip" "stu" "zone"; }
+.v-ls.v-ls0 { grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "tabs" "stu"; }
+.v-ls .zone { grid-area: zone; display: grid; gap: 10px; min-height: 0; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+@media (min-aspect-ratio: 5/4) and (min-width: 820px) {
+  .v-ls { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: "tabs tabs" "strip strip" "stu zone"; }
+  .v-ls .zone { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+}
+@media (max-width: 600px) and (max-aspect-ratio: 5/4) {
+  /* スマホ（見るだけ）: 下の段はスクロールして見る */
+  .v-ls .zone { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: auto; overflow: auto; align-content: start; }
+  .v-ls .zone .card { overflow: visible; min-height: auto; }
+  .v-ls .zone .card .body, .v-ls .zone .pick { overflow: visible; flex: none; }
+  .pk-no { font-size: 44px; }
+}
+.ltabs { grid-area: tabs; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.ltab { flex: none; border: 1px solid var(--line-strong); background: var(--surface); border-radius: 9px; min-height: 44px; padding: 2px 12px; text-align: left; font-size: 14px; line-height: 1.25; border-left: 5px solid var(--lc, var(--line-strong)); }
+.ltab b { display: block; font-size: 12px; color: var(--muted); font-weight: 400; }
+.ltab.on { background: var(--accent-soft); border-color: var(--accent); border-left-color: var(--lc, var(--accent)); font-weight: 700; }
+.ltab.chg { margin-left: auto; border-left-width: 1px; color: var(--muted); }
+.ltab.chg.warn { color: var(--warn); border-color: var(--warn); background: var(--warn-soft); }
+.ltab.chg.warn b { color: var(--warn); font-weight: 700; }
+.lname { font-size: 17px; border-left: 4px solid var(--lc); padding-left: 6px; }
+.st .bd.dg { background: var(--danger); }
+.st.picked::after { content: ""; position: absolute; left: 4px; bottom: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
+.st.flash { animation: fl 1.3s ease-out; }
+@keyframes fl { 0% { box-shadow: 0 0 0 7px var(--accent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+@media (prefers-reduced-motion: reduce) { .st.flash { animation: none; outline: 3px solid var(--accent); } }
+.lmemo { margin: 2px 0 4px; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lmemo.pv { color: var(--muted); font-size: 14px; }
+.acts3 { display: flex; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.acts3 .btn { flex: 1; }
+.pick { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; flex: 1; min-height: 0; padding: 6px 12px; text-align: center; overflow: auto; }
+.pk-no { font-size: clamp(40px, 7vh, 76px); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.pk-in { font-size: 18px; color: var(--muted); letter-spacing: .06em; min-height: 1.2em; }
+.pk-btns { display: flex; gap: 8px; width: 100%; }
+.pk-btns .pri { flex: 1; min-height: 56px; font-size: 19px; }
+.pk-meta { font-size: 13px; color: var(--muted); }
+.info { font-size: 14px; border-top: 1px solid var(--line); padding-top: 6px; display: grid; gap: 3px; }
+.info .w { color: var(--danger); font-weight: 700; }
+.chrow { display: flex; align-items: center; gap: 8px; justify-content: space-between; border-bottom: 1px solid var(--line); padding: 4px 0; font-size: 15px; }
+.chrow.cx span { color: var(--faint); text-decoration: line-through; }
 
 /* 生徒のシート（情報の段の上に重なる） */
 #panel { position: absolute; z-index: 20; display: none; background: var(--surface); border: 2px solid var(--accent); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.18); flex-direction: column; overflow: hidden; }

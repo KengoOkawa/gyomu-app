@@ -131,6 +131,8 @@ const ib = { id: newId(), name: 'inbox', parent: 'ROOT', folder: true, eTag: eta
 rawPut('inbox/001_test.json', JSON.stringify({ format: 1, title: 'テストの変更', note: '架空', changes: [
   { file: '2026/classes', put: [{ id: 'H1-9', name: '1-9', grade: 1, n: 30 }] },
   { file: '2026/initials', put: [{ id: 'H1-1-1', ini: 'ZZ' }] },
+  { file: '2026/ttchanges', put: [{ id: '2027-01-13|3|L1|cancel', date: '2027-01-13', p: 3, L: 'L1', kind: 'cancel' }] },
+  { file: '2026/lsatt-2027-01', put: [{ id: 'x', date: '2027-01-13', p: 3, L: 'L1', key: 'H1-1-1', m: '欠課' }] },
 ], passcodeReset: true }));
 rawPut('inbox/002_bad.json', '{ broken');
 const iniBefore = M.initial('H1-1-1');
@@ -138,6 +140,7 @@ r = await run();
 const log = inbox.log();
 check('6 変更を取り込んでOneDriveへ', !!M.cls('H1-9') && M.cls('H1-9').by === 'アビー' && !!readJson('2026/classes.json').records['H1-9'], JSON.stringify(r));
 check('6 イニシャルには書かせない', M.initial('H1-1-1') === iniBefore && log.some((l) => l.lines.some((x) => x.includes('取り込めない場所'))));
+check('6 時間割の変更は取り込める・授業の出欠には書かせない', store.get('2026/ttchanges', '2027-01-13|3|L1|cancel')?.kind === 'cancel' && !store.get('2026/lsatt-2027-01', 'x'));
 check('6 パスコードの再設定', !store.get(M.COMMON.lock, 'pin'));
 check('6 取り込んだファイルは移す', kids(ib.id).length === 0 && kids(findPath('ROOT', ['inbox-done']).id).length === 2);
 check('6 壊れたファイルは記録に残す', log.some((l) => l.error));

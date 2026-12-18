@@ -12,10 +12,11 @@ import * as roster from './views/roster.js';
 import * as seats from './views/seats.js';
 import * as settings from './views/settings.js';
 import * as hr from './views/homeroom.js';
-import { $, $$, esc, md, todayK, fiscalYear, hm, WD } from './util.js';
+import * as ls from './views/lesson.js';
+import { $, $$, md, todayK, fiscalYear, hm } from './util.js';
 import { toast, closeModal, ask } from './ui.js';
 
-export const VERSION = '0.2.0（2026-12-18）';
+export const VERSION = '0.3.0（2026-12-19）';
 const DEMO = new URLSearchParams(location.search).has('demo');
 const P = DEMO ? 'g7d.' : 'g7.';
 
@@ -24,11 +25,11 @@ const VIEWS = { hr: '朝礼・終礼', ls: '授業', roster: '名簿・座席', 
 
 // ---------- 描画 ----------
 function renderHead() {
-  const d = ui.view === 'hr' ? hr.day() : todayK();
+  const d = ui.view === 'hr' ? hr.day() : ui.view === 'ls' ? ls.day() : todayK();
   $('#h-date').innerHTML = `${md(d)}<small>${VIEWS[ui.view]}</small>`;
   $('#h-mid').innerHTML = ui.view === 'roster'
     ? `<div class="seg"><button class="${ui.sub === 'roster' ? 'on' : ''}" data-act="sub" data-v="roster">名簿</button><button class="${ui.sub === 'seats' ? 'on' : ''}" data-act="sub" data-v="seats">座席</button></div>`
-    : ui.view === 'hr' ? hr.head() : '';
+    : ui.view === 'hr' ? hr.head() : ui.view === 'ls' ? ls.head() : '';
   renderPill();
   $$('nav.tabs button[data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === ui.view));
 }
@@ -51,8 +52,9 @@ function view() {
   if (ui.view === 'roster') (ui.sub === 'seats' ? seats : roster).render(el);
   else if (ui.view === 'set') settings.render(el);
   else if (ui.view === 'hr') hr.render(el);
-  else renderLs(el);
-  hr.renderPanel(ui.view === 'hr');
+  else ls.render(el);
+  if (ui.view === 'ls') ls.renderPanel(true);
+  else hr.renderPanel(ui.view === 'hr');
 }
 
 function render() {
@@ -64,18 +66,6 @@ function render() {
   if (keepId) { const n = document.getElementById(keepId); if (n && n !== document.activeElement) n.focus(); }
 }
 const el = () => $('#view');
-
-// 授業は次に作る（試作 v3 の形で）。今は時間割どおりの授業の確かめに使う
-function renderLs(box) {
-  const d = todayK();
-  const w = new Date().getDay();
-  const today = M.lessons().flatMap((L) => (L.slots || []).filter(([sw]) => sw === w).map(([, p]) => ({ L, p }))).sort((a, b) => a.p - b.p);
-  box.innerHTML = `<div class="page"><section class="card"><h3>授業</h3><div class="body">
-    <p style="margin:0 0 8px">授業の出欠・指名の画面は次に作ります（試作 v3 の形で）。</p>
-    <div class="sub">今日（${WD[w]}曜）の時間割どおりの授業</div>
-    ${today.length ? `<ul class="plain">${today.map(({ L, p }) => `<li>${p}限 ${esc(L.label)} ${esc(L.subject)}（${M.active(M.lessonStudents(L, d)).length}人）</li>`).join('')}</ul>` : '<p class="muted" style="margin:0">なし</p>'}
-  </div></section></div>`;
-}
 
 // 生徒のマスの大きさを、画面に収まるように決める（試作と同じ）
 function fit() {
@@ -110,7 +100,7 @@ async function onClick(ev) {
   const act = b.dataset.act;
   try {
     switch (act) {
-      case 'tab': ui.view = b.dataset.v; sessionStorage.setItem(P + 'view', ui.view); hr.closePanel(); render(); return;
+      case 'tab': ui.view = b.dataset.v; sessionStorage.setItem(P + 'view', ui.view); hr.closePanel(); ls.closePanel(); render(); return;
       case 'sub': ui.sub = b.dataset.v; sessionStorage.setItem(P + 'sub', ui.sub); render(); return;
       case 'close-modal': closeModal(); return;
       case 'lock': lock.show(); return;
@@ -141,6 +131,7 @@ async function onClick(ev) {
       }
     }
     if (ui.view === 'hr') { if (await hr.onClick(act, b)) render(); return; }
+    if (ui.view === 'ls') { if (await ls.onClick(act, b)) render(); return; }
     const v = ui.view === 'roster' ? (ui.sub === 'seats' ? seats : roster) : null;
     if (v && (await v.onClick(act, b, render))) render();   // 操作のあとは描き直す（保存より先に画面の状態が変わることがあるため）
   } catch (e) {
@@ -150,7 +141,7 @@ async function onClick(ev) {
 }
 
 async function onChange(ev) {
-  if (ui.view === 'hr') { try { if (await hr.onChange(ev.target)) render(); } catch (e) { console.error(e); toast(`保存できませんでした: ${e.message}`); } return; }
+  if (ui.view === 'hr' || ui.view === 'ls') { try { if (await (ui.view === 'hr' ? hr : ls).onChange(ev.target)) render(); } catch (e) { console.error(e); toast(`保存できませんでした: ${e.message}`); } return; }
   const v = ui.view === 'roster' ? (ui.sub === 'seats' ? seats : roster) : null;
   try { if (v && (await v.onChange(ev.target, render))) render(); } catch (e) { console.error(e); toast(`保存できませんでした: ${e.message}`); }
 }
@@ -205,7 +196,7 @@ async function boot() {
   document.addEventListener('keydown', (ev) => {
     if (ev.key !== 'Escape') return;
     if (document.getElementById('modal').classList.contains('on')) closeModal();
-    else if (hr.closePanel()) render();
+    else if (hr.closePanel() || ls.closePanel()) render();
   });
   window.addEventListener('resize', () => requestAnimationFrame(fit));
   store.onChange(() => { render(); if (!DEMO && store.fileNames().some(store.isDirty)) sync.soon(); });

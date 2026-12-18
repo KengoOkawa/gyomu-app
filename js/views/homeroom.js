@@ -5,6 +5,7 @@
 import * as store from '../store.js';
 import * as M from '../model.js';
 import * as A from '../attendance.js';
+import * as grid from './grid.js';
 import { $, esc, md, todayK, addDays, hm, stamp, uid, isDateK } from '../util.js';
 import { isSchoolDay, nextSchoolDay, weekStart } from '../calendar.js';
 import { modal, closeModal, toast, ask, modalOpen } from '../ui.js';
@@ -46,26 +47,7 @@ function cells(list, d, ses) {
   }).join('');
 }
 
-function seatGrid(c, list, d, ses) {
-  const L = M.seatLayouts(c.id).find((l) => l.from <= d);
-  if (!L) return '<div class="empty">この組の座席配置はまだありません。<br>「名簿・座席」タブの「座席」で作れます。</div>';
-  const idx = Object.keys(L.cells).map(Number);
-  if (!idx.length) return '<div class="empty">席が1つもありません。</div>';
-  const rs = idx.map((i) => Math.floor(i / 10));
-  const cs = idx.map((i) => i % 10);
-  const r0 = Math.min(...rs), r1 = Math.max(...rs), c0 = Math.min(...cs), c1 = Math.max(...cs);
-  const by = new Map(list.map((s) => [s.key, s]));
-  let h = '';
-  for (let r = r0; r <= r1; r++) {
-    for (let k = c0; k <= c1; k++) {
-      const i = r * 10 + k;
-      if (!(i in L.cells)) { h += '<span></span>'; continue; }
-      const s = by.get(L.cells[i]);
-      h += s ? cells([s], d, ses) : '<span class="seatcell"></span>';
-    }
-  }
-  return `<div class="grid seat" data-c="${c1 - c0 + 1}" data-r="${r1 - r0 + 1}" style="grid-template-columns:repeat(${c1 - c0 + 1},minmax(0,1fr));grid-template-rows:repeat(${r1 - r0 + 1},minmax(0,1fr))">${h}</div><div class="desk">教卓（${esc(L.name)}）</div>`;
-}
+const seatGrid = (c, list, d, ses) => grid.seatGrid(c.id, list, d, (s) => cells([s], d, ses), 'この組');
 
 function absLine(act, d) {
   const g = {};

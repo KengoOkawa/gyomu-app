@@ -60,6 +60,7 @@ export async function seed(Y) {
     ],
   });
   await seedHomeroom(Y, R);
+  await seedLessons(Y, R);
   await lock.presetDemo(DEMO_PIN);
 }
 
@@ -102,6 +103,75 @@ async function seedHomeroom(Y, R) {
     { id: 'demo-i3', cls: 'H1-1', kind: 'タスク', title: '生活アンケートに回答（Forms）', due: addDays(d, 6), sub: sub(all.filter((n) => n % 4), d) },
     { id: 'demo-i4', cls: 'H1-1', kind: '回収', title: '修学旅行の保険書類', due: addDays(d, 10), sub: {} },
   ]);
+}
+
+// 授業の出欠・メモ・指名（これまでの分）。1-1 化学基礎の 6番は欠課10時間（×5に達した）、11番は9時間（あと1回で×5）
+async function seedLessons(Y, R) {
+  const d = todayK();
+  const lessons = store.list(`${Y}/lessons`);
+  const files = new Map();
+  const put = (pre, r) => { const k = `${Y}/${pre}-${r.date.slice(0, 7)}`; if (!files.has(k)) files.set(k, []); files.get(k).push(r); };
+  const sessions = [];
+  for (let k = addDays(d, -1), n = 0; k >= `${Y}-04-01` && n < 50; k = addDays(k, -1)) {
+    if (!isSchoolDay(k)) continue;
+    n++;
+    const w = new Date(`${k}T00:00:00`).getDay();
+    for (const L of lessons) for (const [sw, p] of L.slots || []) if (sw === w) sessions.push({ k, p, L });
+  }
+  sessions.reverse();   // 古い順
+  const memos = {
+    L1: ['物質量（mol）の導入。次回は練習問題から', '実験: 炎色反応。レポートは次回回収', '問題演習。小テストの範囲を予告', '前回の続き。教科書の章末問題まで'],
+    L3: ['プレートの動き。次回は地震の分布', '岩石の観察。スケッチは次回まで', '問題演習。小テストの範囲を予告'],
+  };
+  const notes = [];
+  const forced = { 'H1-1-6': 10, 'H1-1-11': 9 };
+  const forcedDone = {};
+  const cyc = new Map();   // 担当授業 → {n: 周の番号, done: 当たり済み}
+  let at = Date.now() - sessions.length * 3600000;
+  let pk = 0;
+  for (const { k, p, L } of sessions) {
+    at += 3600000;
+    const mem = M.lessonStudents(L, k).filter((s) => s.st === 'in');
+    const base = { date: k, p, L: L.id };
+    const absent = new Set();
+    if (L.id === 'L1') {
+      for (const [key, n] of Object.entries(forced)) {
+        if ((forcedDone[key] || 0) >= n) continue;
+        forcedDone[key] = (forcedDone[key] || 0) + 1;
+        put('lsatt', { ...base, id: `${k}|${p}|L1|${key}`, key, m: '欠課', ...(R() < 0.3 ? { md: '保健室' } : {}) });
+        absent.add(key);
+      }
+    }
+    const c = Math.floor(R() * 2.2);
+    for (let i = 0; i < c && mem.length; i++) {
+      const s = mem[Math.floor(R() * mem.length)];
+      if (forced[s.key] !== undefined || absent.has(s.key)) continue;
+      const m = ['欠課', '遅刻', '遅刻', '公欠'][Math.floor(R() * 4)];
+      put('lsatt', { ...base, id: `${k}|${p}|${L.id}|${s.key}`, key: s.key, m });
+      if (m !== '遅刻') absent.add(s.key);
+    }
+    if ((L.id === 'L1' || L.id === 'L3') && R() < 0.6) notes.push({ ...base, id: `${k}|${p}|${L.id}`, text: memos[L.id][Math.floor(R() * memos[L.id].length)] });
+    // 指名: アプリと同じきまり（全員が1回当たるまで同じ人は出ない。その時間いない生徒は選ばない）
+    if (L.id === 'L1' || L.id === 'L4') {
+      if (!cyc.has(L.id)) cyc.set(L.id, { n: 1, done: new Set() });
+      const st = cyc.get(L.id);
+      const n = L.id === 'L4' ? 1 : Math.floor(R() * 3);
+      for (let i = 0; i < n; i++) {
+        let cand = mem.filter((s) => !absent.has(s.key) && !st.done.has(s.key));
+        if (!cand.length) {
+          if (mem.some((s) => !st.done.has(s.key))) continue;
+          st.n++; st.done.clear();
+          cand = mem.filter((s) => !absent.has(s.key));
+        }
+        const s = cand[Math.floor(R() * cand.length)];
+        if (!s) continue;
+        st.done.add(s.key);
+        put('picks', { ...base, id: `demo-pk${++pk}`, key: s.key, cyc: st.n, at: at + i * 60000 });
+      }
+    }
+  }
+  for (const [f, recs] of files) await store.putMany(f, recs);
+  await store.putMany(`${Y}/lsnotes`, notes);
 }
 
 // 受け取り箱の試し（アビーが置くファイルと同じ形）
