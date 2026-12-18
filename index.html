@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>業務アプリ</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#F5F6F8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="業務アプリ">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="bar">
+  <div class="date" id="h-date"></div>
+  <div id="h-mid"></div>
+  <div class="right">
+    <button id="pill" class="pill" data-act="pill" aria-label="同期の状態（タップで設定へ）"></button>
+    <button class="btn sm" data-act="lock" aria-label="画面をロックする">ロック</button>
+  </div>
+</header>
+<main><div id="view" class="view"><div id="boot" class="empty">読み込んでいます…</div></div></main>
+<nav class="tabs" aria-label="画面の切り替え">
+  <button data-act="tab" data-v="hr">朝礼・終礼</button>
+  <button data-act="tab" data-v="ls">授業</button>
+  <button data-act="tab" data-v="roster">名簿・座席</button>
+  <button data-act="tab" data-v="set">設定</button>
+</nav>
+<div id="modal"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="lock" aria-live="polite"></div>
+<noscript><p style="padding:20px">このアプリは JavaScript を使います。</p></noscript>
+<script src="vendor/msal-browser.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

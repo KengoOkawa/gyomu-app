@@ -1,0 +1,221 @@
+// main.js — 起動と画面の切り替え
+// 起動の順: 端末の中のデータを読む → サインインの確認（切れていたら自動で一度だけ切り替え）→ パスコード → 画面 → 同期
+
+import * as store from './store.js';
+import * as M from './model.js';
+import * as auth from './auth.js';
+import * as sync from './sync.js';
+import * as lock from './lock.js';
+import * as inbox from './inbox.js';
+import * as demo from './demo.js';
+import * as roster from './views/roster.js';
+import * as seats from './views/seats.js';
+import * as settings from './views/settings.js';
+import { $, $$, esc, md, todayK, fiscalYear, hm, WD } from './util.js';
+import { toast, closeModal, ask } from './ui.js';
+
+export const VERSION = '0.1.0（2026-12-18）';
+const DEMO = new URLSearchParams(location.search).has('demo');
+const P = DEMO ? 'g7d.' : 'g7.';
+
+const ui = { view: sessionStorage.getItem(P + 'view') || 'roster', sub: sessionStorage.getItem(P + 'sub') || 'roster' };
+const VIEWS = { hr: '朝礼・終礼', ls: '授業', roster: '名簿・座席', set: '設定' };
+
+// ---------- 描画 ----------
+function renderHead() {
+  const d = todayK();
+  $('#h-date').innerHTML = `${md(d)}<small>${VIEWS[ui.view]}</small>`;
+  $('#h-mid').innerHTML = ui.view === 'roster'
+    ? `<div class="seg"><button class="${ui.sub === 'roster' ? 'on' : ''}" data-act="sub" data-v="roster">名簿</button><button class="${ui.sub === 'seats' ? 'on' : ''}" data-act="sub" data-v="seats">座席</button></div>` : '';
+  renderPill();
+  $$('nav.tabs button[data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === ui.view));
+}
+
+function renderPill() {
+  const s = sync.state;
+  const pill = $('#pill');
+  const map = {
+    demo: ['お試し', 'demo'], idle: ['確認中', ''], syncing: ['同期中…', ''], ok: [`同期 ${s.at ? hm(s.at) : ''}`, 'ok'],
+    offline: ['オフライン', 'warn'], signin: ['要サインイン', 'warn'], error: ['同期できません', 'ng'],
+  };
+  const [t, c] = map[s.mode] || [s.mode, ''];
+  pill.textContent = t;
+  pill.className = `pill ${c}`;
+}
+
+function view() {
+  const el = $('#view');
+  el.className = `view on v-${ui.view === 'roster' ? ui.sub : ui.view}`;
+  if (ui.view === 'roster') (ui.sub === 'seats' ? seats : roster).render(el);
+  else if (ui.view === 'set') settings.render(el);
+  else if (ui.view === 'hr') renderHr(el);
+  else renderLs(el);
+}
+
+function render() {
+  const a = document.activeElement;
+  const keepId = a && a.id && el().contains(a) ? a.id : null;
+  renderHead();
+  view();
+  fit();
+  if (keepId) { const n = document.getElementById(keepId); if (n && n !== document.activeElement) n.focus(); }
+}
+const el = () => $('#view');
+
+// 朝礼・終礼と授業は次に作る（試作 v3 の形で）。今は名簿が入っているかの確かめに使う
+function renderHr(box) {
+  const d = todayK();
+  const hrs = M.hrClasses();
+  box.innerHTML = `<div class="page"><section class="card"><h3>朝礼・終礼</h3><div class="body">
+    <p style="margin:0 0 8px">出欠の画面は次に作ります（試作 v3 の形で）。</p>
+    ${hrs.length ? hrs.map((c) => { const ss = M.students(c.id, d); return `<p class="kv">担任 <b>${esc(c.name)}</b>: 在籍 ${M.active(ss).length}人・イニシャル未入力 ${ss.filter((s) => s.st === 'in' && !s.ini).length}人</p>`; }).join('') : '<p class="muted">担任の組がまだ決まっていません（名簿 → 組の設定）。</p>'}
+  </div></section></div>`;
+}
+
+function renderLs(box) {
+  const d = todayK();
+  const w = new Date().getDay();
+  const today = M.lessons().flatMap((L) => (L.slots || []).filter(([sw]) => sw === w).map(([, p]) => ({ L, p }))).sort((a, b) => a.p - b.p);
+  box.innerHTML = `<div class="page"><section class="card"><h3>授業</h3><div class="body">
+    <p style="margin:0 0 8px">授業の出欠・指名の画面は次に作ります（試作 v3 の形で）。</p>
+    <div class="sub">今日（${WD[w]}曜）の時間割どおりの授業</div>
+    ${today.length ? `<ul class="plain">${today.map(({ L, p }) => `<li>${p}限 ${esc(L.label)} ${esc(L.subject)}（${M.active(M.lessonStudents(L, d)).length}人）</li>`).join('')}</ul>` : '<p class="muted" style="margin:0">なし</p>'}
+  </div></section></div>`;
+}
+
+// 生徒のマスの大きさを、画面に収まるように決める（試作と同じ）
+function fit() {
+  for (const g of $$('#view .grid.list')) {
+    const n = g.children.length;
+    const r = g.getBoundingClientRect();
+    if (!r.width || !r.height || !n) continue;
+    let best = null;
+    for (let c = 4; c <= 10; c++) {
+      const rows = Math.ceil(n / c);
+      const cw = (r.width - (c - 1) * 6) / c;
+      const ch = (r.height - (rows - 1) * 6) / rows;
+      const s = Math.min(cw * 0.78, ch);
+      if (!best || s > best.s) best = { c, rows, s };
+    }
+    g.style.gridTemplateColumns = `repeat(${best.c},minmax(0,1fr))`;
+    g.style.gridTemplateRows = `repeat(${best.rows},minmax(0,1fr))`;
+    g.style.setProperty('--fs', Math.max(14, Math.min(28, best.s * 0.34)) + 'px');
+  }
+}
+
+// ---------- 操作 ----------
+async function onClick(ev) {
+  const b = ev.target.closest('[data-act]');
+  if (!b || b.disabled) return;
+  const act = b.dataset.act;
+  try {
+    switch (act) {
+      case 'tab': ui.view = b.dataset.v; sessionStorage.setItem(P + 'view', ui.view); render(); return;
+      case 'sub': ui.sub = b.dataset.v; sessionStorage.setItem(P + 'sub', ui.sub); render(); return;
+      case 'close-modal': closeModal(); return;
+      case 'lock': lock.show(); return;
+      case 'pill': ui.view = 'set'; sessionStorage.setItem(P + 'view', ui.view); render(); if (!DEMO && sync.state.mode !== 'syncing') sync.request(); return;
+      case 'g-sync': sync.request(); return;
+      case 'g-signin': await auth.signIn(); return;
+      case 'g-pin': lock.show({ change: true }); return;
+      case 'g-reload': location.replace(`${location.pathname}?v=${Date.now()}${DEMO ? '&demo' : ''}`); return;
+      case 'g-persist': {
+        const ok = navigator.storage?.persist ? await navigator.storage.persist() : false;
+        settings.setEnv({ persisted: ok });
+        toast(ok ? '端末の中の控えを消さないよう、ブラウザに頼みました' : 'このブラウザでは頼めませんでした（データの元はOneDriveにあります）');
+        render();
+        return;
+      }
+      case 'g-demoinbox': {
+        const r = await inbox.apply(demo.sampleInbox(M.Y), 'demo-' + Date.now(), 'お試し.json');
+        toast(`アビーが変えた点: ${r.lines.join('、')}`);
+        return;
+      }
+      case 'g-demoreset': {
+        if (!(await ask('お試しのデータを戻す', 'お試しモードで入れたものを消して、最初の架空のデータに戻します。', '戻す'))) return;
+        await store.wipe();
+        await demo.seed(M.Y);
+        toast('最初の架空のデータに戻しました');
+        render();
+        return;
+      }
+    }
+    const v = ui.view === 'roster' ? (ui.sub === 'seats' ? seats : roster) : null;
+    if (v && (await v.onClick(act, b, render))) render();   // 操作のあとは描き直す（保存より先に画面の状態が変わることがあるため）
+  } catch (e) {
+    console.error(e);
+    toast(`うまくいきませんでした: ${e.message}`);
+  }
+}
+
+async function onChange(ev) {
+  const v = ui.view === 'roster' ? (ui.sub === 'seats' ? seats : roster) : null;
+  try { if (v && (await v.onChange(ev.target, render))) render(); } catch (e) { console.error(e); toast(`保存できませんでした: ${e.message}`); }
+}
+async function onInput(ev) {
+  try { if (ui.view === 'roster' && ui.sub === 'roster') await roster.onInput(ev.target); } catch (e) { console.error(e); toast(`保存できませんでした: ${e.message}`); }
+}
+
+// パスコードを新しく決めてよいか（OneDriveにすでに決めたものがあれば、それを使うため）
+function lockGate() {
+  if (DEMO) return null;
+  if (!auth.hasAccount()) return { text: 'Microsoft（個人用アカウント）にサインインしてください。ほかの端末でパスコードを決めてあれば、同じものを使います。', signIn: true };
+  const m = sync.state.mode;
+  if (m === 'ok') return null;
+  if (m === 'signin') return { text: 'サインインの有効期限が切れています。もう一度サインインしてください。', signIn: true };
+  if (m === 'idle' || m === 'syncing') return { text: 'OneDriveに決めたパスコードがないか確かめています…' };
+  return { text: `OneDriveに接続できないので、まだ決められません。電波を確かめてください${sync.state.msg ? `（${sync.state.msg}）` : ''}` };
+}
+
+// ---------- 起動 ----------
+async function boot() {
+  if (DEMO) document.body.classList.add('demo');
+  const today = todayK();
+  M.setYear(fiscalYear(today));
+  await store.load(DEMO ? 'gyomu07-demo' : 'gyomu07', P + 'device');
+  if (DEMO && !store.list(M.F.classes()).length && !store.list(M.COMMON.lock).length) await demo.seed(M.Y);
+
+  sync.configure({ demo: DEMO, fileList: M.fileList });
+  let signedIn = false;
+  if (!DEMO) {
+    try {
+      await auth.init();
+      signedIn = auth.hasAccount();
+      // サインインが切れていたら、自動で一度だけ Microsoft の画面に切り替えて戻る（入力なし）
+      if (signedIn && navigator.onLine) {
+        try { await auth.token(); } catch (e) {
+          if (e instanceof auth.NeedSignIn && auth.canAutoRedirect()) { $('#boot').textContent = 'サインインを更新しています…'; await auth.signIn(); return; }
+        }
+      }
+    } catch (e) {
+      console.error(e);
+      toast(auth.explain(e) || e.message, 6000);
+    }
+    if (auth.lastError) toast(auth.explain(auth.lastError), 8000);
+  }
+  settings.setEnv({ demo: DEMO, version: VERSION, signedIn, persisted: navigator.storage?.persisted ? await navigator.storage.persisted() : null });
+
+  lock.init(P, { gate: lockGate, signIn: () => auth.signIn(), hint: DEMO ? `お試しの最初のパスコードは ${demo.DEMO_PIN}` : '', onUnlock: () => render() });
+  $('#boot').remove();
+  document.addEventListener('click', onClick);
+  document.addEventListener('change', onChange);
+  document.addEventListener('input', onInput);
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closeModal(); });
+  window.addEventListener('resize', () => requestAnimationFrame(fit));
+  store.onChange(() => { render(); if (!DEMO && store.fileNames().some(store.isDirty)) sync.soon(); });
+  sync.onState(() => { renderPill(); if (ui.view === 'set') render(); lock.refresh(); });
+  window.addEventListener('online', () => sync.request());
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync.request(); });
+  setInterval(() => { if (document.visibilityState === 'visible') sync.request(); }, 2 * 60 * 1000);
+
+  render();
+  if (lock.needed()) lock.show();
+  sync.request();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { /* 開けないときはネットから読むだけ */ });
+}
+
+boot().catch((e) => {
+  console.error(e);
+  const b = $('#boot');
+  if (b) b.textContent = `起動できませんでした: ${e.message}`;
+});
