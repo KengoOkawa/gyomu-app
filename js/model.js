@@ -2,6 +2,7 @@
 // 生徒キー＝組＋番号（例 'H1-2-5'）。在籍は異動の記録（日付つき）から、その日ごとに計算する。
 
 import * as store from './store.js';
+import { todayK } from './util.js';
 
 export let Y = 2026;
 export const setYear = (y) => { Y = y; };
@@ -14,9 +15,22 @@ export const F = {
   initials: () => `${Y}/initials`,  // イニシャル（アビーは読まない）
   lessons: () => `${Y}/lessons`,    // 担当授業
   seats: () => `${Y}/seats`,        // 座席配置
+  hratt: (ym) => `${Y}/hratt-${ym}`, // 担任の出欠（月ごと。ym は 'YYYY-MM'）
+  hrperiods: () => `${Y}/hrperiods`, // 担任の出欠の期間の登録（出停・入院など）
+  hrdone: () => `${Y}/hrdone`,      // 朝礼・終礼の記録完了の印
+  notes: () => `${Y}/notes`,        // 連絡事項
+  items: () => `${Y}/items`,        // 回収物・生徒タスク
 };
 export const COMMON = { lock: 'common/lock', inboxlog: 'common/inboxlog' };
-export const fileList = () => [COMMON.lock, COMMON.inboxlog, ...Object.values(F).map((fn) => fn())];
+// 同期するファイル。月ごとの出欠は、今月のぶんだけ挙げる（ほかの月は、OneDrive のフォルダの中身から見つける）
+export const fileList = () => [COMMON.lock, COMMON.inboxlog,
+  ...['year', 'classes', 'moves', 'initials', 'lessons', 'seats', 'hrperiods', 'hrdone', 'notes', 'items'].map((k) => F[k]()),
+  F.hratt(todayK().slice(0, 7))];
+
+// 年度の設定から、出欠記録上の学期（{name, from, to} の並び）
+export const aterms = () => (store.get(F.year(), 'aterms')?.terms || []).filter((t) => t && t.from && t.to);
+export const yearStart = () => `${Y}-04-01`;
+export const yearEnd = () => `${Y + 1}-03-31`;
 
 export const MOVE_KINDS = ['転入', '転出', '休学', '復学', '退学'];
 

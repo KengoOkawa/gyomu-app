@@ -2,12 +2,12 @@
 // このアプリのファイルは「まずネットから最新を取り、取れなければ端末の控えを使う」。
 // Microsoft のサインインや OneDrive との通信には関わらない（同じサイトのファイルだけを扱う）。
 
-const CACHE = 'g7-app-1';
+const CACHE = 'g7-app-2';
 const CORE = [
   './', 'index.html', 'redirect.html', 'manifest.webmanifest', 'css/app.css',
   'js/main.js', 'js/util.js', 'js/db.js', 'js/store.js', 'js/model.js', 'js/ui.js', 'js/lock.js',
-  'js/auth.js', 'js/sync.js', 'js/inbox.js', 'js/demo.js',
-  'js/views/roster.js', 'js/views/seats.js', 'js/views/settings.js',
+  'js/auth.js', 'js/sync.js', 'js/inbox.js', 'js/demo.js', 'js/calendar.js', 'js/attendance.js',
+  'js/views/roster.js', 'js/views/seats.js', 'js/views/settings.js', 'js/views/homeroom.js',
   'vendor/msal-browser.min.js', 'vendor/msal-redirect-bridge.min.js',
   'icon-192.png', 'icon-512.png', 'apple-touch-icon.png',
 ];

@@ -11,7 +11,7 @@ import * as demo from '../js/demo.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const drive = new Map();      // id → {id, name, parent, folder, content, eTag}
-let seq = 0, putCount = 0, getContent = 0, hookPut = null;
+let seq = 0, putCount = 0, getContent = 0, calls = 0, hookPut = null;
 const newId = () => 'I' + (++seq);
 const etag = () => `"{E${++seq}},1"`;
 drive.set('ROOT', { id: 'ROOT', name: 'approot', parent: null, folder: true });
@@ -31,6 +31,7 @@ const readJson = (path) => JSON.parse(findPath('ROOT', path.split('/')).content)
 
 window.fetch = async (url, opt = {}) => {
   const method = opt.method || 'GET';
+  calls++;
   if (url.startsWith('https://fake-dl/')) { getContent++; const x = drive.get(url.slice(16)); return x ? new Response(x.content) : ERR(404, 'itemNotFound'); }
   if (!url.startsWith(G)) throw new TypeError('offline');
   const u = new URL(url);
@@ -75,7 +76,7 @@ window.fetch = async (url, opt = {}) => {
 
 const results = [];
 const check = (name, ok, detail = '') => results.push(`${ok ? 'OK ' : 'NG '} ${name}${detail ? ' — ' + detail : ''}`);
-const run = async () => { putCount = 0; getContent = 0; await sync.request(); return { puts: putCount, gets: getContent, mode: sync.state.mode, msg: sync.state.msg }; };
+const run = async () => { putCount = 0; getContent = 0; calls = 0; await sync.request(); return { puts: putCount, gets: getContent, calls, mode: sync.state.mode, msg: sync.state.msg }; };
 
 await new Promise((r) => { const q = indexedDB.deleteDatabase('gyomu07-synctest'); q.onsuccess = q.onerror = q.onblocked = r; });
 await store.load('gyomu07-synctest', 'g7t.device');
@@ -144,6 +145,11 @@ check('6 壊れたファイルは記録に残す', log.some((l) => l.error));
 // 7. 何も変わっていなければ、読みも送りもしない
 r = await run();
 check('7 変化なしなら通信は確認だけ', r.puts === 0 && r.gets === 0, JSON.stringify(r));
+
+// 9. ほかの端末が作った月の出欠ファイル（この端末の一覧に無いもの）も見つけて取り込む
+rawPut('2026/hratt-2026-05.json', JSON.stringify({ format: 1, file: '2026/hratt-2026-05', records: { '2026-05-12|H1-1-2': { id: '2026-05-12|H1-1-2', date: '2026-05-12', key: 'H1-1-2', m: '欠席', u: Date.now() + 8000, by: 'dOTHER' } } }));
+r = await run();
+check('9 ほかの端末が作った月のファイルを取り込む', store.get('2026/hratt-2026-05', '2026-05-12|H1-1-2')?.m === '欠席' && r.puts === 0, JSON.stringify(r));
 
 // 8. 通信できない
 const f0 = window.fetch; window.fetch = async () => { throw new TypeError('Failed to fetch'); };

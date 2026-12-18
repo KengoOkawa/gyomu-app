@@ -3,6 +3,8 @@
 import * as store from './store.js';
 import * as M from './model.js';
 import * as lock from './lock.js';
+import { todayK, addDays } from './util.js';
+import { isSchoolDay } from './calendar.js';
 
 export const DEMO_PIN = '1234';
 
@@ -49,7 +51,57 @@ export async function seed(Y) {
       { id: 'shortB', name: '短縮B', rows: rows(9 * 60 + 15, 45, 5) },
     ],
   });
+  await store.put(`${Y}/year`, {
+    id: 'aterms',
+    terms: [
+      { name: '1学期', from: `${Y}-04-01`, to: `${Y}-07-20` },
+      { name: '2学期', from: `${Y}-07-21`, to: `${Y}-12-24` },
+      { name: '3学期', from: `${Y}-12-25`, to: `${Y + 1}-03-31` },
+    ],
+  });
+  await seedHomeroom(Y, R);
   await lock.presetDemo(DEMO_PIN);
+}
+
+// 担任の組（1-1）の出欠・連絡事項・回収物。日付は開いた日を基準にする
+async function seedHomeroom(Y, R) {
+  const d = todayK();
+  const now = Date.now();
+  const at = (min) => now - min * 60000;
+  const byMonth = new Map();
+  const add = (r) => { const f = `${Y}/hratt-${r.date.slice(0, 7)}`; if (!byMonth.has(f)) byMonth.set(f, []); byMonth.get(f).push({ ...r, id: `${r.date}|${r.key}` }); };
+  add({ date: d, key: 'H1-1-4', m: '欠席', md: '体調不良', log: [{ at: at(15), s: '欠席（体調不良）' }] });
+  add({ date: d, key: 'H1-1-17', m: '遅刻', log: [{ at: at(14), s: '遅刻' }] });
+  add({ date: d, key: 'H1-1-23', m: '公欠', md: '部活', mp: '3限から', log: [{ at: at(13), s: '公欠（部活） 3限から' }] });
+  // これまでの分（累計の確かめ用）
+  const kinds = ['欠席', '欠席', '遅刻', '遅刻', '遅刻', '公欠', '不明'];
+  for (let k = addDays(d, -1), n = 0; k >= `${Y}-04-01` && n < 60; k = addDays(k, -1)) {
+    if (!isSchoolDay(k)) continue;
+    n++;
+    const c = Math.floor(R() * 3);
+    for (let i = 0; i < c; i++) {
+      const no = 1 + Math.floor(R() * 30);
+      if (no === 9) continue;
+      const m = kinds[Math.floor(R() * kinds.length)];
+      add({ date: k, key: `H1-1-${no}`, m, ...(m === '遅刻' ? { mp: `${1 + Math.floor(R() * 3)}限から` } : {}), ...(R() < 0.15 ? { e: true, ed: '体調不良', ep: '5限から' } : {}), log: [] });
+    }
+  }
+  for (const [f, recs] of byMonth) await store.putMany(f, recs);
+  await store.put(`${Y}/hrperiods`, { id: 'demo-p1', key: 'H1-1-12', m: '出停', md: 'インフルエンザ', from: addDays(d, -2), to: addDays(d, 2) });
+  await store.putMany(`${Y}/notes`, [
+    { id: 'demo-n1', date: d, when: '朝', text: '3限は化学室に集合', dm: false, de: false },
+    { id: 'demo-n2', date: d, when: '両', text: '来週の模試の受験票を配る（なくさないこと）', dm: false, de: false },
+    { id: 'demo-n3', date: d, when: '朝', text: '自転車置き場の整理', dm: true, de: false },
+    { id: 'demo-n4', date: d, when: '終', text: '掃除当番の交代（今週は3班）', dm: false, de: false },
+  ]);
+  const sub = (nos, k) => Object.fromEntries(nos.map((n) => [n, k]));
+  const all = Array.from({ length: 30 }, (_, i) => i + 1).filter((n) => n !== 9);
+  await store.putMany(`${Y}/items`, [
+    { id: 'demo-i1', cls: 'H1-1', kind: '回収', title: '進路希望調査票', due: d, sub: sub(all.filter((n) => ![3, 8, 14, 22].includes(n)), d) },
+    { id: 'demo-i2', cls: 'H1-1', kind: '回収', title: '保護者面談の希望日', due: addDays(d, -3), sub: sub(all.filter((n) => ![5, 27].includes(n)), addDays(d, -3)) },
+    { id: 'demo-i3', cls: 'H1-1', kind: 'タスク', title: '生活アンケートに回答（Forms）', due: addDays(d, 6), sub: sub(all.filter((n) => n % 4), d) },
+    { id: 'demo-i4', cls: 'H1-1', kind: '回収', title: '修学旅行の保険書類', due: addDays(d, 10), sub: {} },
+  ]);
 }
 
 // 受け取り箱の試し（アビーが置くファイルと同じ形）

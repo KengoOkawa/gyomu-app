@@ -50,6 +50,23 @@ async function item(p) {
   try { return await callJson(byPath(p)); } catch (e) { if (e.status === 404) return null; throw e; }
 }
 
+// フォルダの中を一度に見る（ファイルごとの版の印とダウンロード用URLも付いてくる）。フォルダが無ければ空
+async function listFolder(name) {
+  const out = [];
+  let url = `${byPath(name)}:/children?$top=999`;
+  try {
+    while (url) {
+      const r = await callJson(url);
+      out.push(...(r.value || []));
+      url = r['@odata.nextLink'] || null;
+    }
+  } catch (e) {
+    if (e.status === 404) return [];
+    throw e;
+  }
+  return out;
+}
+
 async function folder(name) {
   if (folders.has(name)) return folders.get(name);
   let it = await item(name);
@@ -107,11 +124,12 @@ async function upload(p, text, etag) {
 // 新しい方: 更新時刻が後のもの。同じなら端末の印で決める（どの端末でも同じ答えになるように）
 const newer = (a, b) => (a.u || 0) > (b.u || 0) || ((a.u || 0) === (b.u || 0) && String(a.by || '') > String(b.by || ''));
 
-async function syncFile(f) {
+// listed: フォルダの一覧で見つけた OneDrive 側のファイル（無ければ null）。2回目からは1つずつ確かめ直す
+async function syncFile(f, listed) {
   const p = f + '.json';
   for (let attempt = 0; attempt < 4; attempt++) {
     const gen = store.dirtyGen(f);
-    const it = await item(p);
+    const it = attempt === 0 && listed !== undefined ? listed : await item(p);
     const known = await idb.getMeta('etag:' + f);
     const local = store.records(f);
     if (!it && !local.size) return;
@@ -158,14 +176,7 @@ async function syncFile(f) {
 }
 
 async function processInbox() {
-  let res;
-  try {
-    res = await callJson(`${byPath('inbox')}:/children?$top=200`);
-  } catch (e) {
-    if (e.status === 404) return 0;   // 受け取り箱がまだ無い
-    throw e;
-  }
-  const items = (res.value || []).filter((x) => x.file && x.name.toLowerCase().endsWith('.json')).sort((a, b) => a.name.localeCompare(b.name));
+  const items = (await listFolder('inbox')).filter((x) => x.file && x.name.toLowerCase().endsWith('.json')).sort((a, b) => a.name.localeCompare(b.name));
   let n = 0;
   for (const it of items) {
     const logId = it.id;
@@ -195,10 +206,18 @@ async function runOnce() {
   setState({ mode: 'syncing' });
   try {
     await approot();
-    const list = () => [...new Set([...cfg.fileList(), ...store.fileNames()])];
-    for (const f of list()) await syncFile(f);
+    // 年度のフォルダと common を一覧で見て、変わったファイルだけ読み書きする（ほかの端末が作った月のファイルもここで見つかる）
+    const all = async () => {
+      const names = new Set([...cfg.fileList(), ...store.fileNames()]);
+      const remote = new Map();
+      for (const d of new Set([...names].map((f) => f.split('/')[0]))) {
+        for (const it of await listFolder(d)) if (it.file && it.name.endsWith('.json')) remote.set(`${d}/${it.name.slice(0, -5)}`, it);
+      }
+      for (const f of new Set([...names, ...remote.keys()])) await syncFile(f, remote.get(f) || null);
+    };
+    await all();
     const n = await processInbox();
-    if (n) for (const f of list()) await syncFile(f);     // 取り込んだ分をすぐOneDriveへ
+    if (n) await all();     // 取り込んだ分をすぐOneDriveへ
     setState({ mode: 'ok', at: Date.now(), msg: '', firstDone: true, imported: state.imported + n });
   } catch (e) {
     if (e instanceof auth.NeedSignIn || e.needSignIn) setState({ mode: 'signin', msg: e.message, firstDone: true });
