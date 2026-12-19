@@ -12,7 +12,7 @@ import * as store from './store.js';
 import * as M from './model.js';
 import * as C from './calendar.js';
 import * as R from './lessonrec.js';
-import { D, todayK, uid } from './util.js';
+import { D, todayK, uid, addDays } from './util.js';
 
 export const LAST_P = 7;   // 「◯限」で出すのはここまで
 export const ROWS = ['am', 1, 2, 3, 4, 5, 6, 7, 'pm'];
@@ -88,6 +88,18 @@ export function itemsOn(k) {
     }
   }
   return items.sort((a, b) => a.min - b.min || (a.type === 'lesson' ? 0 : 1) - (b.type === 'lesson' ? 0 : 1) || (a.L?.order ?? 99) - (b.L?.order ?? 99));
+}
+
+// 「明日の準備」に出す日: 次の登校日（どれかの学年）まで。その間の休みの日は、予定か締切がある日だけ。7日先まで見る
+export function nextDays(d) {
+  const out = [];
+  for (let i = 1; i <= 7; i++) {
+    const k = addDays(d, i);
+    const school = anySchool(k);
+    if (school || itemsOn(k).length || dueOn(k).length) out.push({ k, school });
+    if (school) break;
+  }
+  return out;
 }
 
 // ---------- やること ----------

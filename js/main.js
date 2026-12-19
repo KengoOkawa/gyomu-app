@@ -18,7 +18,7 @@ import * as wk from './views/week.js';
 import { $, $$, md, todayK, fiscalYear, hm } from './util.js';
 import { toast, closeModal, ask } from './ui.js';
 
-export const VERSION = '0.6.0（2026-12-19）';
+export const VERSION = '0.7.0（2026-12-19）';
 const DEMO = new URLSearchParams(location.search).has('demo');
 const P = DEMO ? 'g7d.' : 'g7.';
 
@@ -148,7 +148,13 @@ async function onClick(ev) {
       ui.view = 'ls'; sessionStorage.setItem(P + 'view', 'ls'); hr.closePanel(); ls.closePanel(); render();
       return;
     }
-    if (ui.view === 'yr' && act.startsWith('w-')) { if (await wk.onClick(act, b)) render(); return; }
+    if (act === 'h-wk') {   // 朝礼・終礼から、スケジュール帳のその日の週へ
+      wk.showDay(b.dataset.v);
+      ui.view = 'yr'; ui.ysub = 'week'; sessionStorage.setItem(P + 'view', 'yr'); sessionStorage.setItem(P + 'ysub', 'week'); hr.closePanel(); ls.closePanel(); render();
+      return;
+    }
+    // 予定・やることの操作（スケジュール帳と、朝礼・終礼の予定）
+    if ((ui.view === 'yr' || ui.view === 'hr') && act.startsWith('w-')) { if (await wk.onClick(act, b)) render(); return; }
     if (ui.view === 'yr') { if (await yr.onClick(act, b, render)) render(); return; }
     if (ui.view === 'set') { if (await settings.onClick(act, b)) render(); return; }
     if (ui.view === 'hr') { if (await hr.onClick(act, b)) render(); return; }

@@ -136,11 +136,12 @@ td.c, th.c { text-align: center; font-variant-numeric: tabular-nums; }
 
 /* 朝礼・終礼: 縦は 帯・生徒・情報の段。横は 左に生徒、右に情報 */
 .v-hr { grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "strip" "stu" "zone"; }
-.v-hr .zone { grid-area: zone; display: grid; gap: 10px; min-height: 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1.1fr); grid-template-areas: "note col" "note tt"; }
-.v-hr .zone .c-note { grid-area: note; } .v-hr .zone .c-col { grid-area: col; } .v-hr .zone .c-tt { grid-area: tt; }
+.v-hr .zone { grid-area: zone; display: grid; gap: 10px; min-height: 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1.1fr); grid-template-areas: "note col" "plan tt"; }
+.v-hr .zone .c-note { grid-area: note; } .v-hr .zone .c-col { grid-area: col; } .v-hr .zone .c-plan { grid-area: plan; } .v-hr .zone .c-tt { grid-area: tt; }
 @media (min-aspect-ratio: 5/4) and (min-width: 820px) {
-  .v-hr { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "strip strip" "stu zone"; }
-  .v-hr .zone { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "note" "col" "tt"; }
+  .v-hr { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "strip strip" "stu zone"; }
+  /* 右: 連絡事項と回収物を並べ、その下に予定、いちばん下に時間割（幅が要る） */
+  .v-hr .zone { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: repeat(3, minmax(0, 1fr)); grid-template-areas: "note col" "plan plan" "tt tt"; }
 }
 /* スマホ（縦）: 下の段はスクロールして見る */
 @media (max-width: 600px) and (max-aspect-ratio: 5/4) {
@@ -429,3 +430,20 @@ table.prog td { font-size: 14px; }
 .wtx small.over { color: var(--danger); font-weight: 700; }
 .wtx small.today { color: var(--warn); font-weight: 700; }
 .wtd.dn .wtx span { text-decoration: line-through; color: var(--muted); }
+
+/* ---------- 朝礼・終礼の予定（今日の予定・明日の準備） ---------- */
+.dl { display: flex; gap: 8px; align-items: baseline; width: 100%; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; padding: 4px 0; font-size: 14px; line-height: 1.35; color: var(--fg); min-height: 30px; }
+.dl .tm { flex: none; width: 7.4em; font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dl .tx { flex: 1; min-width: 0; border-left: 3px solid var(--col, var(--line-strong)); padding-left: 6px; }
+.dl.pl .tx { --col: var(--accent); }
+.dl .tx.cx { text-decoration: line-through; color: var(--muted); }
+.dl i { font-style: normal; font-size: 10px; color: var(--muted); margin-left: 4px; }
+.dl em { font-style: normal; font-size: 11px; font-weight: 700; color: var(--warn); background: var(--warn-soft); border-radius: 4px; padding: 0 4px; margin-left: 6px; white-space: nowrap; }
+.dl .tx small { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dl.tdo { align-items: center; gap: 10px; }
+.dl.tdo .wck { width: 24px; height: 24px; border-radius: 6px; }
+.dl .tt { flex: 1; min-width: 0; border: 0; background: none; text-align: left; font-size: 14px; color: var(--fg); padding: 2px 0; display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; }
+.dl .tt small { font-size: 12px; color: var(--muted); }
+.dl .tt small.over { color: var(--danger); font-weight: 700; }
+.dl .tt small.today { color: var(--warn); font-weight: 700; }
+.c-plan .sub.dh { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; color: var(--fg); font-size: 13px; }

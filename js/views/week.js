@@ -13,7 +13,7 @@ import * as yr from './year.js';
 
 const ui = { mon: sessionStorage.getItem('g7.wkmon') || '', day: null, f: null, tf: null, done: false };
 
-const col = (L) => (/^[a-z]+$/.test(L.color || '') ? `var(--c-${L.color})` : 'var(--line-strong)');
+export const col = (L) => (/^[a-z]+$/.test(L.color || '') ? `var(--c-${L.color})` : 'var(--line-strong)');
 const firstMon = () => C.weekStart(M.yearStart());
 const lastMon = () => C.weekStart(M.yearEnd());
 const thisMon = () => C.weekStart(todayK());
@@ -21,6 +21,9 @@ const mon = () => (ui.mon && ui.mon >= firstMon() && ui.mon <= lastMon() ? ui.mo
 const setMon = (v) => { ui.mon = v; sessionStorage.setItem('g7.wkmon', v); };
 const short = (k) => md(k).replace(/\(.\)$/, '');
 const days = () => [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(mon(), i));
+
+// ほかの画面から、その日の週を開く
+export const showDay = (k) => { setMon(C.weekStart(k)); ui.day = k; };
 
 export const title = () => `${short(mon())}〜${short(addDays(mon(), 4))}`;
 export function head() {
@@ -30,7 +33,8 @@ export function head() {
 
 // ---------- 見出し（行事・祝日・締切） ----------
 // all: その日に当たる期間の予定をすべて出す（1日ずつの画面）。false なら、期間の予定はその週の最初の日とはじまりの日にだけ出す
-function tags(k, all) {
+// noDue: 締切の数を出さない（朝礼・終礼の予定では、やることを並べるので）
+export function tags(k, all, noDue = false) {
   const out = [];
   const hol = C.holidayName(k);
   if (hol) out.push(`<span class="wt hol">${esc(hol)}</span>`);
@@ -40,7 +44,7 @@ function tags(k, all) {
     if (span && !all && k !== r.from && k !== mon()) continue;
     out.push(`<span class="wt ${esc(r.kind)}">${esc(r.name || C.KIND_LABEL[r.kind])}${r.g?.length ? `（高${r.g.join('・')}）` : ''}</span>`);
   }
-  const n = P.dueOn(k).length;
+  const n = noDue ? 0 : P.dueOn(k).length;
   if (n) out.push(`<span class="wt due">締切 ${n}</span>`);
   return out.join('');
 }
@@ -278,7 +282,7 @@ export async function onClick(act, b) {
       if (!t) return false;
       if (!(await ask('やることを完了にする', `「${t.t}」を完了にします。`, '完了にする'))) return false;
       await P.setDone(v, true);
-      toast('完了にしました（下の「完了したもの」から戻せます）'); return true;
+      toast(`完了にしました（${b.closest('.c-plan') ? 'スケジュール帳' : '下'}の「完了したもの」から戻せます）`); return true;
     }
     case 'w-tundo': await P.setDone(v, false); toast('未完了に戻しました'); return true;
     case 'w-tshow': ui.done = !ui.done; return true;

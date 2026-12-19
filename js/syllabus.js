@@ -110,6 +110,20 @@ export const partText = (list, i) => (i < list.length ? list[i].t : '予備（�
 export const quizLabel = (q) => (/^小テスト/.test(q) ? q : `小テスト ${q}`);
 export const quizOf = (list, e) => e.parts.filter((x) => !x.carry && !x.again).map((x) => list[x.i]?.q).find(Boolean) || '';
 
+// その日その時間の内容（朝礼・終礼の予定に出す短い形）。シラバスが無い・タームの外なら null
+export function contentAt(L, k, p) {
+  if (!L || L.nosyl) return null;
+  const T = termOf(k);
+  if (!T) return null;
+  const pl = plan(L, T);
+  if (!pl.list.length) return null;
+  const e = pl.out.find((o) => o.k === k && o.p === p);
+  if (!e) return null;
+  const text = e.parts.map((pt) => (pt.carry ? '前回の残り＋' : `第${pt.i + 1}回 ${partText(pl.list, pt.i)}${pt.again ? '（続き）' : ''}`)).join('');
+  const q = quizOf(pl.list, e);
+  return { text, quiz: q ? quizLabel(q) : '' };
+}
+
 // そのタームの考査（担当授業の学年に当たる、ターム内の最初の考査）
 export function examOf(L, T) {
   const sc = C.scopeOfLesson(L);

@@ -1,5 +1,6 @@
 // views/homeroom.js — 朝礼・終礼の画面（担任の組の出欠・連絡事項・回収物と生徒タスク）
 // 縦向き: 上に帯（人数・欠席者・要記入）、真ん中に生徒、下に情報の段。横向き: 左に生徒、右に情報。
+// 情報の段: 連絡事項・回収物と生徒タスク・予定（朝礼はこの日、終礼は明日の準備）・時間割と変更
 // 生徒をタップすると、情報の段の上にその生徒のシートが重なる（開いたまま次の生徒をタップできる）。
 
 import * as store from '../store.js';
@@ -9,6 +10,9 @@ import * as grid from './grid.js';
 import { $, esc, md, todayK, addDays, hm, stamp, uid, isDateK } from '../util.js';
 import * as C from '../calendar.js';
 import * as TT from '../timetable.js';
+import * as P from '../plans.js';
+import * as S from '../syllabus.js';
+import * as wk from './week.js';
 import { modal, closeModal, toast, ask, modalOpen } from '../ui.js';
 
 const P7 = [1, 2, 3, 4, 5, 6, 7];
@@ -95,7 +99,7 @@ export function render(el) {
     ${unk.length ? `<div class="alert">不明のまま: ${unk.map((s) => esc(label(s))).join('、')}（連絡がついたら変える）</div>` : ''}
   </div>
   <div class="stu">${ui.mode === 'seat' ? seatGrid(c, list, d, ses) : `<div class="grid list">${cells(list, d, ses)}</div>`}</div>
-  <div class="zone">${noteCard(d, ses)}${itemCard(c, d)}${ttCard(c, d, ses)}</div>`;
+  <div class="zone">${noteCard(d, ses)}${itemCard(c, d)}${planCard(d, ses)}${ttCard(c, d, ses)}</div>`;
 }
 
 // その日の行事（登校日でなければ、その理由）
@@ -137,6 +141,51 @@ function ttCard(c, d, ses) {
     ${empty ? '<p class="muted" style="margin:0 0 4px;font-size:13px">時間割はまだありません（アビーが受け取り箱から入れます）</p>' : ''}
     ${ses === '終' ? b + a : a + b}
   </div></div>`;
+}
+
+// ---------- 予定（朝礼: この日の予定とやること／終礼: 明日の準備） ----------
+// 授業・予定・やることはスケジュール帳と同じもの。タップの動きもスケジュール帳と同じ（授業へ移る・予定を直す・やることを完了）
+// full: 授業の内容（シラバスの回）まで出す（終礼）。朝礼は小テストだけ
+function planRows(k, full) {
+  return P.itemsOn(k).map((it) => {
+    if (it.type === 'lesson') {
+      const ct = it.cancel ? null : S.contentAt(it.L, k, it.p);
+      return `<button class="dl" style="--col:${wk.col(it.L)}" data-act="w-ls" data-v="${k}|${it.p}|${esc(it.L.id)}"><span class="tm">${esc(it.when)}</span><span class="tx ${it.cancel ? 'cx' : ''}">${esc(it.L.label)} ${esc(it.L.subject)}${it.cancel ? '<i>休講</i>' : it.add ? '<i>追加</i>' : ''}${ct?.quiz ? `<em>${esc(ct.quiz)}</em>` : ''}${full && ct ? `<small>${esc(ct.text)}</small>` : ''}</span></button>`;
+    }
+    return `<button class="dl pl" data-act="w-pl" data-v="${k}|${esc(it.r.id)}"><span class="tm">${esc(it.when)}</span><span class="tx">${esc(it.r.t)}${it.r.rep === 'w' ? '<i>毎週</i>' : ''}</span></button>`;
+  }).join('');
+}
+// やること（チェックで完了。確認を挟む）。k: その日（期限の書き方を決める）
+function todoRows(list, k) {
+  return list.map((t) => {
+    const lb = t.due < todayK() ? `<small class="over">期限切れ ${md(t.due)}</small>` : t.due === todayK() ? '<small class="today">今日まで</small>' : t.due === k ? '<small>締切</small>' : `<small>${md(t.due)}まで</small>`;
+    return `<div class="dl tdo"><button class="wck" data-act="w-tdone" data-v="${esc(t.id)}" aria-label="「${esc(t.t)}」を完了にする"></button><button class="tt" data-act="w-tedit" data-v="${esc(t.id)}">${esc(t.t)}${lb}</button></div>`;
+  }).join('');
+}
+function planCard(d, ses) {
+  const t = todayK();
+  const none = (s) => `<p class="muted" style="font-size:13px;margin:2px 0">${s}</p>`;
+  let title;
+  let body;
+  let to = d;
+  if (ses === '朝') {
+    title = d === t ? '今日の予定' : 'この日の予定';
+    // 今日なら期限切れも出す
+    const due = P.openTodos().filter((x) => x.due && (x.due === d || (d === t && x.due < d)));
+    const rows = planRows(d, false);
+    body = (rows || none('予定はありません')) + (due.length ? `<p class="sub">やること</p>${todoRows(due, d)}` : '');
+  } else {
+    title = '明日の準備';
+    const left = d === t ? P.openTodos().filter((x) => x.due && x.due <= d) : [];
+    const nds = P.nextDays(d);
+    if (nds.length) to = nds[nds.length - 1].k;
+    body = (left.length ? `<p class="sub" style="color:var(--danger)">まだのやること（今日まで）</p>${todoRows(left, d)}` : '')
+      + (nds.map(({ k }) => {
+        const due = P.dueOn(k);
+        return `<p class="sub dh">${md(k)}<span class="wtags">${wk.tags(k, true, true)}</span></p>${planRows(k, true) || (due.length ? '' : none('予定はありません'))}${todoRows(due, k)}`;
+      }).join('') || none('7日先まで、登校日も予定もありません'));
+  }
+  return `<div class="card c-plan"><h3>${title}<button class="btn sm sp" data-act="h-wk" data-v="${to}">スケジュール帳</button></h3><div class="body">${body}</div></div>`;
 }
 
 // ---------- 生徒のシート ----------
