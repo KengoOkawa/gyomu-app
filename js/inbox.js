@@ -40,4 +40,12 @@ export async function logError(logId, fileName, message) {
   await store.put(COMMON.inboxlog, { id: logId, file: fileName, title: fileName, note: '', lines: [`取り込めませんでした: ${message}`], at: Date.now(), error: true }, BY);
 }
 
+// 受け取り箱のファイルを inbox-done/ に移せなかったとき、理由を記録に残す（アビーが原因を調べるため。同じ理由なら書き直さない）
+export async function noteMove(logId, text) {
+  const r = store.get(COMMON.inboxlog, logId);
+  if (!r || r.moveErr === text) return;
+  const { u, by, ...rest } = r;
+  await store.put(COMMON.inboxlog, { ...rest, moveErr: String(text).slice(0, 200), moveAt: Date.now() }, BY);
+}
+
 export const log = () => store.list(COMMON.inboxlog).sort((a, b) => (b.at || 0) - (a.at || 0));

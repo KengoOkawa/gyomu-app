@@ -3,6 +3,7 @@
 //   ・OneDrive側が変わっていたら読み込んで、記録ごとに新しい方を採用する
 //   ・端末側に新しい記録があれば、合わせた結果を書き戻す（If-Match で、間に別の端末が書いていたらやり直す）
 // 最後に受け取り箱（inbox/）を見て、アビーの変更を取り込み、取り込んだファイルは inbox-done/ に移す。
+// 通信には時間の上限（30秒）を付ける。うまくいかなかったときは、どこで止まったかを画面に出す。
 
 import * as store from './store.js';
 import * as auth from './auth.js';
@@ -19,12 +20,29 @@ const setState = (p) => { Object.assign(state, p); for (const fn of subs) fn(sta
 let root = null;
 const folders = new Map();
 // auth はサインインの部品。動作確認では偽物に差し替えられる
-let cfg = { demo: false, fileList: () => [], auth };
+let cfg = { demo: false, fileList: () => [], auth, timeout: 30000 };
+let step = '';   // いましていること（止まったときに「どこで」を出す）
+
+// 返事が来ないまま待ち続けないように、時間の上限を付けて通信する
+async function fetchT(url, opt = {}) {
+  const ac = new AbortController();
+  const t = setTimeout(() => ac.abort(), cfg.timeout);
+  try {
+    return await fetch(url, { ...opt, signal: ac.signal });
+  } catch (e) {
+    clearTimeout(t);
+    if (e && e.name === 'AbortError') throw Object.assign(new TypeError('返事が来ませんでした'), { timeout: true });
+    throw e;
+  }
+}
+// 電波や回線のせいで失敗したか（それなら次の同期でやり直せばよい）
+const isNet = (e) => e instanceof TypeError || (e && (e.name === 'AbortError' || e.status === 408 || e.status === 429 || e.status >= 500));
+const errText = (e) => (e && e.status ? `${e.status}${e.code ? ' ' + e.code : ''}` : (e && e.name) || 'Error') + (e && e.message ? ': ' + e.message : '');
 export function configure(c) { cfg = { ...cfg, ...c }; root = null; folders.clear(); }
 
 async function call(path, opt = {}) {
   const t = await cfg.auth.token();
-  const res = await fetch(path.startsWith('http') ? path : GRAPH + path, {
+  const res = await fetchT(path.startsWith('http') ? path : GRAPH + path, {
     ...opt,
     headers: { Authorization: `Bearer ${t}`, ...(opt.headers || {}) },
     cache: 'no-store',
@@ -91,8 +109,8 @@ async function download(it) {
   const url = it['@microsoft.graph.downloadUrl'];
   const tries = [];
   if (url) {
-    tries.push(() => fetch(url, { cache: 'no-store' }));
-    tries.push(async () => { await sleep(1000); return fetch(url, { cache: 'no-store' }); });
+    tries.push(() => fetchT(url, { cache: 'no-store' }));
+    tries.push(async () => { await sleep(1000); return fetchT(url, { cache: 'no-store' }); });
   }
   tries.push(() => call(`/me/drive/items/${it.id}/content`));
   let last;
@@ -127,6 +145,7 @@ const newer = (a, b) => (a.u || 0) > (b.u || 0) || ((a.u || 0) === (b.u || 0) &&
 // listed: フォルダの一覧で見つけた OneDrive 側のファイル（無ければ null）。2回目からは1つずつ確かめ直す
 async function syncFile(f, listed) {
   const p = f + '.json';
+  step = `「${f}」を合わせる`;
   for (let attempt = 0; attempt < 4; attempt++) {
     const gen = store.dirtyGen(f);
     const it = attempt === 0 && listed !== undefined ? listed : await item(p);
@@ -176,27 +195,43 @@ async function syncFile(f, listed) {
 }
 
 async function processInbox() {
+  step = '受け取り箱を見る';
   const items = (await listFolder('inbox')).filter((x) => x.file && x.name.toLowerCase().endsWith('.json')).sort((a, b) => a.name.localeCompare(b.name));
-  let n = 0;
+  let n = 0, moveFail = 0;
   for (const it of items) {
     const logId = it.id;
     if (!store.get('common/inboxlog', logId)) {
+      step = `受け取り箱の「${it.name}」を読む`;
+      let data = null, bad = null;
+      try { data = await download(it); } catch (e) {
+        if (isNet(e)) throw e;            // 電波のせい → 取り込まずに残し、次の同期でもう一度
+        bad = e;
+      }
       try {
-        await inbox.apply(await download(it), logId, it.name);
+        if (bad) throw bad;
+        await inbox.apply(data, logId, it.name);
         n++;
       } catch (e) {
         await inbox.logError(logId, it.name, e.message);
       }
     }
-    const done = await folder('inbox-done');
-    const stampName = `${new Date().toISOString().replace(/[:.]/g, '-')}_${it.name}`;
-    await call(`/me/drive/items/${it.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ parentReference: { id: done }, name: stampName }),
-    });
+    // 取り込んだファイルは inbox-done/ へ。移せなくても止めない（取り込んだ記録があるので二度は取り込まない。次の同期でもう一度移す）
+    step = `受け取り箱の「${it.name}」を片付ける`;
+    try {
+      const done = await folder('inbox-done');
+      const stampName = `${new Date().toISOString().replace(/[:.]/g, '-')}_${it.name}`;
+      await call(`/me/drive/items/${it.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ parentReference: { id: done }, name: stampName }),
+      });
+    } catch (e) {
+      if (e instanceof auth.NeedSignIn || e.needSignIn) throw e;
+      moveFail++;
+      await inbox.noteMove(logId, errText(e));
+    }
   }
-  return n;
+  return { n, moveFail };
 }
 
 async function runOnce() {
@@ -204,25 +239,29 @@ async function runOnce() {
   if (!navigator.onLine) return setState({ mode: 'offline', msg: '', firstDone: true });
   if (!cfg.auth.hasAccount()) return setState({ mode: 'signin', msg: 'まだサインインしていません', firstDone: true });
   setState({ mode: 'syncing' });
+  step = 'OneDriveにつなぐ';
   try {
     await approot();
     // 年度のフォルダと common を一覧で見て、変わったファイルだけ読み書きする（ほかの端末が作った月のファイルもここで見つかる）
     const all = async () => {
       const names = new Set([...cfg.fileList(), ...store.fileNames()]);
       const remote = new Map();
+      step = 'OneDriveのファイルの一覧を見る';
       for (const d of new Set([...names].map((f) => f.split('/')[0]))) {
         for (const it of await listFolder(d)) if (it.file && it.name.endsWith('.json')) remote.set(`${d}/${it.name.slice(0, -5)}`, it);
       }
       for (const f of new Set([...names, ...remote.keys()])) await syncFile(f, remote.get(f) || null);
     };
     await all();
-    const n = await processInbox();
-    if (n) await all();     // 取り込んだ分をすぐOneDriveへ
-    setState({ mode: 'ok', at: Date.now(), msg: '', firstDone: true, imported: state.imported + n });
+    const { n, moveFail } = await processInbox();
+    if (n || moveFail) await all();     // 取り込んだ分（と片付けの記録）をすぐOneDriveへ
+    const msg = moveFail ? '受け取り箱のファイルを片付けられませんでした（中身は取り込み済み。次の同期でもう一度片付けます）' : '';
+    setState({ mode: 'ok', at: Date.now(), msg, firstDone: true, imported: state.imported + n });
   } catch (e) {
+    const where = step ? `（${step}ところで${e && e.timeout ? '。30秒待っても返事が来ませんでした' : ''}）` : '';
     if (e instanceof auth.NeedSignIn || e.needSignIn) setState({ mode: 'signin', msg: e.message, firstDone: true });
-    else if (e instanceof TypeError) setState({ mode: 'offline', msg: '通信できませんでした', firstDone: true });
-    else setState({ mode: 'error', msg: e.message, firstDone: true });
+    else if (e instanceof TypeError || (e && e.name === 'AbortError')) setState({ mode: 'offline', msg: '通信できませんでした' + where, firstDone: true });
+    else setState({ mode: 'error', msg: e.message + where, firstDone: true });
   }
 }
 

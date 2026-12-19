@@ -25,7 +25,7 @@ export function render(el) {
   const dirtyN = M.fileList().filter((f) => store.isDirty(f)).length;
   el.innerHTML = `<div class="page">
   <section class="card"><h3>OneDrive</h3><div class="body">
-    <p class="kv"><b>${SYNC_TEXT[s.mode] || s.mode}</b>${s.mode === 'ok' && s.at ? `<span class="muted">（${stamp(s.at)}）</span>` : ''}${s.msg && s.mode !== 'ok' ? `<br><span class="muted">${esc(s.msg)}</span>` : ''}</p>
+    <p class="kv"><b>${SYNC_TEXT[s.mode] || s.mode}</b>${s.mode === 'ok' && s.at ? `<span class="muted">（${stamp(s.at)}）</span>` : ''}${s.msg ? `<br><span class="muted">${esc(s.msg)}</span>` : ''}</p>
     ${env.demo ? '' : `<p class="muted" style="margin:4px 0">まだ送っていない変更: ${dirtyN ? `${dirtyN}つのファイル` : 'なし'}</p>
     <div class="chips"><button class="btn sm pri" data-act="g-sync" ${s.mode === 'syncing' ? 'disabled' : ''}>今すぐ同期</button>
     ${s.mode === 'signin' || !env.signedIn ? '<button class="btn sm" data-act="g-signin">サインイン</button>' : ''}</div>

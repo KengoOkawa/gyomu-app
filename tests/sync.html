@@ -167,6 +167,38 @@ r = await run();
 check('8 通信できないときはオフライン扱い', r.mode === 'offline', JSON.stringify(r));
 window.fetch = f0;
 
+// 10. 受け取り箱のファイルを移せなくても止めない（次のファイルも取り込み、次の同期でもう一度移す）
+rawPut('inbox/010_a.json', JSON.stringify({ format: 1, title: 'A', changes: [{ file: '2026/classes', put: [{ id: 'H1-7', name: '1-7', grade: 1, n: 30 }] }] }));
+rawPut('inbox/011_b.json', JSON.stringify({ format: 1, title: 'B', changes: [{ file: '2026/classes', put: [{ id: 'H1-8', name: '1-8', grade: 1, n: 30 }] }] }));
+const idA = findPath('ROOT', ['inbox', '010_a.json']).id;
+const f1 = window.fetch;
+window.fetch = async (url, opt = {}) => { if ((opt.method || 'GET') === 'PATCH' && url.endsWith('/items/' + idA)) throw new TypeError('Failed to fetch'); return f1(url, opt); };
+r = await run();
+check('10 片付けられなくても次のファイルを取り込む', r.mode === 'ok' && !!M.cls('H1-7') && !!M.cls('H1-8') && kids(ib.id).map((k) => k.name).join() === '010_a.json' && /片付け/.test(r.msg) && !!readJson('2026/classes.json').records['H1-8'], JSON.stringify(r));
+check('10 片付けられなかった理由を記録に残す', /TypeError/.test(store.get(M.COMMON.inboxlog, idA)?.moveErr || '') && /TypeError/.test(readJson('common/inboxlog.json').records[idA]?.moveErr || ''));
+window.fetch = f1;
+await store.patch(M.F.classes(), 'H1-7', { n: 25 });   // 取り込んだあとで直した
+r = await run();
+check('10 次の同期で片付け、二度は取り込まない', kids(ib.id).length === 0 && M.cls('H1-7').n === 25 && r.mode === 'ok' && !r.msg, JSON.stringify(r));
+
+// 11. 受け取り箱のファイルを電波のせいで読めない → 壊れた扱いにせず残し、次の同期で取り込む
+rawPut('inbox/012_c.json', JSON.stringify({ format: 1, title: 'C', changes: [{ file: '2026/classes', put: [{ id: 'H1-6', name: '1-6', grade: 1, n: 30 }] }] }));
+const idC = findPath('ROOT', ['inbox', '012_c.json']).id;
+window.fetch = async (url, opt = {}) => { if (url === 'https://fake-dl/' + idC || url.endsWith('/items/' + idC + '/content')) throw new TypeError('Failed to fetch'); return f1(url, opt); };
+r = await run();
+check('11 読めないときは取り込まずに残す', r.mode === 'offline' && /読む/.test(r.msg) && !store.get(M.COMMON.inboxlog, idC) && kids(ib.id).length === 1, JSON.stringify(r));
+window.fetch = f1;
+r = await run();
+check('11 次の同期で取り込む', !!M.cls('H1-6') && kids(ib.id).length === 0 && r.mode === 'ok', JSON.stringify(r));
+
+// 12. 返事が来ない → 上限の時間で打ち切り、「同期中」のままにしない
+sync.configure({ timeout: 300 });
+window.fetch = (url, opt = {}) => url.endsWith('/special/approot') ? new Promise((_, rej) => opt.signal?.addEventListener('abort', () => rej(new DOMException('aborted', 'AbortError')))) : f1(url, opt);
+r = await run();
+check('12 返事が来ないときは打ち切る', r.mode === 'offline' && /返事が来ませんでした/.test(r.msg) && /つなぐ/.test(r.msg), JSON.stringify(r));
+window.fetch = f1;
+sync.configure({ timeout: 30000 });
+
 document.getElementById('out').textContent = results.join('\n');
 window.__results = results;
 </script>
