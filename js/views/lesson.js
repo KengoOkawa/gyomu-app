@@ -16,6 +16,8 @@ const ui = { day: null, cur: null, mode: sessionStorage.getItem('g7.lsmode') || 
 
 export const day = () => ui.day || todayK();
 export const setDay = (k) => { ui.day = k === todayK() ? null : k; ui.cur = null; ui.sel = null; };
+// その日のその授業を開く（スケジュール帳から）
+export const openAt = (k, p, Lid) => { setDay(k); ui.cur = { day: k, v: `${p}|${Lid}` }; };
 const col = (L) => (/^[a-z]+$/.test(L.color || '') ? `var(--c-${L.color})` : 'var(--line-strong)');
 const lname = (L) => `${L.label} ${L.subject}`;
 const toMin = (s) => { const [h, m] = String(s || '').split(':').map(Number); return h * 60 + (m || 0); };

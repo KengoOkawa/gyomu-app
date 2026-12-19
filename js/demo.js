@@ -64,6 +64,7 @@ export async function seed(Y) {
   await seedHomeroom(Y, R);
   await seedLessons(Y, R);
   await seedSyllabus(Y);
+  await seedPlans(Y);
   await lock.presetDemo(DEMO_PIN);
 }
 
@@ -308,6 +309,33 @@ pHの計算
   const o3 = l3 && S.occurrences(l3, T.from, y);
   if (o3 && o3.length) { const o = o3[o3.length - 1]; plans.push({ id: `${o.k}|${o.p}|L3`, date: o.k, p: o.p, L: 'L3', post: 'merge' }); }
   await store.putMany(`${Y}/lsplan`, plans);
+}
+
+// スケジュール帳: 毎週の予定・1回だけの予定・やること（今週を中心に）
+async function seedPlans(Y) {
+  const t = todayK();
+  const mon = C.weekStart(t);
+  const from = `${Y}-04-06`;
+  await store.putMany(M.F.plans(), [
+    { id: 'p-d1', t: '学年会', rep: 'w', w: 1, from, p: 7 },
+    { id: 'p-d2', t: '部活（自然科学部）', rep: 'w', w: 2, from, s: '16:30', e: '18:00' },
+    { id: 'p-d3', t: '部活（自然科学部）', rep: 'w', w: 4, from, s: '16:30', e: '18:00' },
+    { id: 'p-d4', t: '教科会', rep: 'w', w: 3, from, s: '15:45' },
+    { id: 'p-d5', t: '朝の打ち合わせ', rep: 'w', w: 1, from, s: '08:15' },
+    { id: 'p-d6', t: '保護者面談', date: addDays(mon, 1), s: '15:30', e: '16:00' },
+    { id: 'p-d7', t: '研修会（出張）', date: addDays(mon, 3) },
+    { id: 'p-d8', t: '授業見学', date: addDays(mon, 2), p: 4 },
+    { id: 'p-d9', t: '実験の準備', date: addDays(mon, 4), p: 6 },
+    { id: 'p-d10', t: '模試の監督', date: addDays(mon, 5), s: '09:00', e: '12:00' },
+  ]);
+  const now = Date.now();
+  await store.putMany(M.COMMON.todos, [
+    { id: 't-d1', t: '研修のレポートを出す', due: addDays(t, -2), at: now - 9e8 },
+    { id: 't-d2', t: '次の時間のプリントを印刷', due: t, at: now - 5e8 },
+    { id: 't-d3', t: '成績の入力', due: addDays(t, 4), at: now - 4e8 },
+    { id: 't-d4', t: '実験器具の注文', at: now - 3e8 },
+    { id: 't-d5', t: '保護者への連絡', due: addDays(t, -1), at: now - 8e8, done: now - 2e7 },
+  ]);
 }
 
 // 受け取り箱の試し（アビーが置くファイルと同じ形）

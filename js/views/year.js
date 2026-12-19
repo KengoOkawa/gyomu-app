@@ -126,7 +126,7 @@ function recRow(r) {
     <div class="chips">${r.chk ? `<button class="btn sm pri" data-act="y-ok" data-v="${esc(r.id)}">確認した</button>` : ''}<button class="btn sm" data-act="y-edit" data-v="${esc(r.id)}">直す</button><button class="btn sm" data-act="y-del" data-v="${esc(r.id)}">消す</button></div></div>`;
 }
 
-function openDay(k) {
+export function openDay(k) {
   ui.day = k;
   ui.form = null;
   const recs = C.recsOn(k).filter((r) => r.kind !== 'pk');

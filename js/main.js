@@ -14,23 +14,25 @@ import * as settings from './views/settings.js';
 import * as hr from './views/homeroom.js';
 import * as ls from './views/lesson.js';
 import * as yr from './views/year.js';
+import * as wk from './views/week.js';
 import { $, $$, md, todayK, fiscalYear, hm } from './util.js';
 import { toast, closeModal, ask } from './ui.js';
 
-export const VERSION = '0.5.1（2026-12-19）';
+export const VERSION = '0.6.0（2026-12-19）';
 const DEMO = new URLSearchParams(location.search).has('demo');
 const P = DEMO ? 'g7d.' : 'g7.';
 
-const ui = { view: sessionStorage.getItem(P + 'view') || 'hr', sub: sessionStorage.getItem(P + 'sub') || 'roster' };
+const ui = { view: sessionStorage.getItem(P + 'view') || 'hr', sub: sessionStorage.getItem(P + 'sub') || 'roster', ysub: sessionStorage.getItem(P + 'ysub') || 'week' };
 const VIEWS = { hr: '朝礼・終礼', ls: '授業', yr: '予定', roster: '名簿・座席', set: '設定' };
 
 // ---------- 描画 ----------
 function renderHead() {
   const d = ui.view === 'hr' ? hr.day() : ui.view === 'ls' ? ls.day() : todayK();
-  $('#h-date').innerHTML = ui.view === 'yr' ? `${yr.title()}<small>年間スケジュール</small>` : `${md(d)}<small>${VIEWS[ui.view]}</small>`;
+  $('#h-date').innerHTML = ui.view === 'yr' ? (ui.ysub === 'week' ? `${wk.title()}<small>スケジュール帳</small>` : `${yr.title()}<small>年間スケジュール</small>`) : `${md(d)}<small>${VIEWS[ui.view]}</small>`;
   $('#h-mid').innerHTML = ui.view === 'roster'
     ? `<div class="seg"><button class="${ui.sub === 'roster' ? 'on' : ''}" data-act="sub" data-v="roster">名簿</button><button class="${ui.sub === 'seats' ? 'on' : ''}" data-act="sub" data-v="seats">座席</button></div>`
-    : ui.view === 'hr' ? hr.head() : ui.view === 'ls' ? ls.head() : ui.view === 'yr' ? yr.head() : '';
+    : ui.view === 'hr' ? hr.head() : ui.view === 'ls' ? ls.head()
+    : ui.view === 'yr' ? `<div class="seg"><button class="${ui.ysub === 'week' ? 'on' : ''}" data-act="ysub" data-v="week">週</button><button class="${ui.ysub === 'year' ? 'on' : ''}" data-act="ysub" data-v="year">年間</button></div>${ui.ysub === 'week' ? wk.head() : yr.head()}` : '';
   renderPill();
   $$('nav.tabs button[data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === ui.view));
 }
@@ -49,10 +51,10 @@ function renderPill() {
 
 function view() {
   const el = $('#view');
-  el.className = `view on v-${ui.view === 'roster' ? ui.sub : ui.view}`;
+  el.className = `view on v-${ui.view === 'roster' ? ui.sub : ui.view === 'yr' && ui.ysub === 'week' ? 'week' : ui.view}`;
   if (ui.view === 'roster') (ui.sub === 'seats' ? seats : roster).render(el);
   else if (ui.view === 'set') settings.render(el);
-  else if (ui.view === 'yr') yr.render(el);
+  else if (ui.view === 'yr') (ui.ysub === 'week' ? wk : yr).render(el);
   else if (ui.view === 'hr') hr.render(el);
   else ls.render(el);
   if (ui.view === 'ls') ls.renderPanel(true);
@@ -104,6 +106,7 @@ async function onClick(ev) {
     switch (act) {
       case 'tab': ui.view = b.dataset.v; sessionStorage.setItem(P + 'view', ui.view); hr.closePanel(); ls.closePanel(); render(); return;
       case 'sub': ui.sub = b.dataset.v; sessionStorage.setItem(P + 'sub', ui.sub); render(); return;
+      case 'ysub': ui.ysub = b.dataset.v; sessionStorage.setItem(P + 'ysub', ui.ysub); render(); return;
       case 'close-modal': closeModal(); return;
       case 'lock': lock.show(); return;
       case 'pill': ui.view = 'set'; sessionStorage.setItem(P + 'view', ui.view); render(); if (!DEMO && sync.state.mode !== 'syncing') sync.request(); return;
@@ -139,6 +142,13 @@ async function onClick(ev) {
       ui.view = w; sessionStorage.setItem(P + 'view', w); hr.closePanel(); ls.closePanel(); render();
       return;
     }
+    if (act === 'w-ls') {   // スケジュール帳から、その日のその授業へ
+      const [k, p, L] = b.dataset.v.split('|');
+      ls.openAt(k, Number(p), L);
+      ui.view = 'ls'; sessionStorage.setItem(P + 'view', 'ls'); hr.closePanel(); ls.closePanel(); render();
+      return;
+    }
+    if (ui.view === 'yr' && act.startsWith('w-')) { if (await wk.onClick(act, b)) render(); return; }
     if (ui.view === 'yr') { if (await yr.onClick(act, b, render)) render(); return; }
     if (ui.view === 'set') { if (await settings.onClick(act, b)) render(); return; }
     if (ui.view === 'hr') { if (await hr.onClick(act, b)) render(); return; }
