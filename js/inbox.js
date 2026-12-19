@@ -8,8 +8,8 @@
 import * as store from './store.js';
 import { COMMON } from './model.js';
 
-const ALLOWED = /^\d{4}\/(year|classes|moves|lessons|seats|ttchanges)$/;
-const LABEL = { year: '時程・期間', classes: '組', moves: '在籍異動', lessons: '担当授業', seats: '座席配置', ttchanges: '時間割の変更' };
+const ALLOWED = /^\d{4}\/(year|classes|moves|lessons|seats|ttchanges|cal|hrtt|hrttchg)$/;
+const LABEL = { year: '時程・期間', classes: '組', moves: '在籍異動', lessons: '担当授業', seats: '座席配置', ttchanges: '時間割の変更', cal: '年間スケジュール', hrtt: '担任の組の時間割', hrttchg: '担任の組の時間割の変更' };
 export const BY = 'アビー';
 
 export async function apply(data, logId, fileName) {

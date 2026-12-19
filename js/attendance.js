@@ -7,7 +7,7 @@
 import * as store from './store.js';
 import * as M from './model.js';
 import { addDays, uid } from './util.js';
-import { isSchoolDay } from './calendar.js';
+import { isSchoolDay, scopeOfKey } from './calendar.js';
 
 export const KINDS = ['欠席', '遅刻', '出停', '公欠', '特欠', '不明'];
 export const ALL = ['欠席', '遅刻', '早退', '出停', '公欠', '特欠', '不明'];
@@ -37,7 +37,7 @@ export function rec(key, day) {
   const r = dayRec(day, key);
   if (r) return r;
   const p = periodOn(key, day);
-  return p && isSchoolDay(day) ? { m: p.m, md: p.md, mt: p.mt, per: p.id } : null;
+  return p && isSchoolDay(day, scopeOfKey(key)) ? { m: p.m, md: p.md, mt: p.mt, per: p.id } : null;
 }
 
 export function summary(r) {
@@ -83,7 +83,7 @@ export async function addPeriod(key, day, to) {
 export async function cutPeriod(key, day) {
   const p = periodOn(key, day);
   if (!p) return;
-  if (!dayRec(day, key) && isSchoolDay(day)) {
+  if (!dayRec(day, key) && isSchoolDay(day, scopeOfKey(key))) {
     await store.put(M.F.hratt(ym(day)), { id: rid(day, key), date: day, key, m: p.m, md: p.md || undefined, mt: p.mt || undefined, log: [{ at: Date.now(), s: summary(p) }] });
   }
   if (p.from < day) await store.put(M.F.hrperiods(), { ...p, to: addDays(day, -1) });
@@ -118,8 +118,9 @@ export function counts(keys, from, to) {
     if (!want.has(p.key)) continue;
     const a = p.from > from ? p.from : from;
     const b = p.to < to ? p.to : to;
+    const sc = scopeOfKey(p.key);
     for (let d = a; d <= b; d = addDays(d, 1)) {
-      if (isSchoolDay(d) && !seen.has(rid(d, p.key))) addTo(p.key, p);
+      if (isSchoolDay(d, sc) && !seen.has(rid(d, p.key))) addTo(p.key, p);
     }
   }
   return out;

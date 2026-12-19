@@ -4,7 +4,7 @@ import * as store from './store.js';
 import * as M from './model.js';
 import * as lock from './lock.js';
 import { todayK, addDays } from './util.js';
-import { isSchoolDay } from './calendar.js';
+import * as C from './calendar.js';
 
 export const DEMO_PIN = '1234';
 
@@ -59,9 +59,61 @@ export async function seed(Y) {
       { name: '3学期', from: `${Y}-12-25`, to: `${Y + 1}-03-31` },
     ],
   });
+  await seedCalendar(Y);
   await seedHomeroom(Y, R);
   await seedLessons(Y, R);
   await lock.presetDemo(DEMO_PIN);
+}
+
+// 年間スケジュールと担任の組の時間割（架空）。長期休業などは日付で決め、いくつかの行事は開いた日を基準に置く
+async function seedCalendar(Y) {
+  const y1 = Y + 1;
+  const cal = [
+    { id: 'demo-c1', from: `${Y}-12-24`, name: '終業式', kind: 'event', cut: true },
+    { id: 'demo-c2', from: `${Y}-12-25`, to: `${y1}-01-07`, name: '冬休み', kind: 'off' },
+    { id: 'demo-c3', from: `${y1}-01-08`, name: '始業式', kind: 'event', cut: true },
+    { id: 'demo-c4', from: `${y1}-01-20`, to: `${y1}-01-22`, name: '卒業考査', kind: 'exam', g: [3] },
+    { id: 'demo-c5', from: `${y1}-01-25`, to: `${y1}-02-28`, name: '家庭学習期間', kind: 'off', g: [3] },
+    { id: 'demo-c6', from: `${y1}-02-10`, name: '入試（生徒は休み）', kind: 'off' },
+    { id: 'demo-c7', from: `${y1}-02-24`, to: `${y1}-02-26`, name: '学年末考査', kind: 'exam', g: [1, 2] },
+    { id: 'demo-c8', from: `${y1}-03-01`, name: '卒業式', kind: 'school', g: [3], cut: true },
+    { id: 'demo-c9', from: `${y1}-03-01`, name: '卒業式（在校生は休み）', kind: 'off', g: [1, 2] },
+    { id: 'demo-c10', from: `${y1}-03-19`, name: '修了式', kind: 'event', cut: true },
+    { id: 'demo-c11', from: `${y1}-03-20`, to: `${y1}-03-31`, name: '春休み', kind: 'off' },
+    { id: 'demo-c12', from: `${y1}-01-30`, name: '学校説明会の手伝い（登校日）', kind: 'school', g: [1, 2], cut: true },
+    { id: 'demo-c13', from: `${y1}-02-05`, name: '球技大会', kind: 'event', cut: [5, 6, 7] },
+    { id: 'demo-c14', from: `${y1}-01-13`, name: '職員会議', kind: 'staff' },
+    { id: 'demo-n1', kind: 'count', ym: `${y1}-01`, n: { 1: 17, 2: 17, 3: 12 } },
+  ];
+  // 開いた日の近くに、行事・時程・要確認の例を置く（休みの日には置かない）
+  const near = [];
+  let k = todayK();
+  for (let i = 0; i < 40 && near.length < 4; i++) { k = addDays(k, 1); const w = new Date(`${k}T00:00:00`).getDay(); if (w >= 1 && w <= 5 && k < `${Y}-12-24` || (k > `${y1}-01-08` && w >= 1 && w <= 5)) near.push(k); }
+  if (near[0]) cal.push({ id: 'demo-r1', from: near[0], name: '避難訓練', kind: 'event', cut: [6] });
+  if (near[1]) cal.push({ id: 'demo-r2', from: near[1], name: '職員研修', kind: 'staff' });
+  if (near[2]) cal.push({ id: 'demo-r3', from: near[2], name: '校外学習', kind: 'event', g: [1], cut: true, chk: 1 });
+  const wed = near.find((x) => new Date(`${x}T00:00:00`).getDay() === 3);
+  if (wed) cal.push({ id: 'demo-r4', from: wed, kind: 'pk', pk: 'shortA', name: '' });
+  await store.putMany(`${Y}/cal`, cal);
+  await store.put(`${Y}/hrtt`, {
+    id: `H1-1|${Y}-04-01`, cls: 'H1-1', from: `${Y}-04-01`,
+    days: {
+      1: ['現代の国語', '化学基礎', '数学Ⅰ', '英語コミュⅠ', '体育', '歴史総合'],
+      2: ['数学Ⅰ', '英語コミュⅠ', '地理総合', '保健', '言語文化', '情報Ⅰ'],
+      3: ['英語コミュⅠ', '数学A', '生物基礎', '現代の国語', '家庭基礎', '総合探究'],
+      4: ['体育', '論理・表現Ⅰ', '化学基礎', '数学A', { A: '音楽Ⅰ', B: '美術Ⅰ' }, { A: '美術Ⅰ', B: '音楽Ⅰ' }],
+      5: ['言語文化', '数学Ⅰ', '英語コミュⅠ', '地理総合', '生物基礎', 'LHR'],
+    },
+  });
+  const sc = C.scopeOfClass(store.get(`${Y}/classes`, 'H1-1'));
+  const n1 = C.nextSchoolDay(todayK(), 1, sc);
+  const t0 = C.isSchoolDay(todayK(), sc) ? todayK() : null;
+  const chg = [
+    { id: `${n1}|H1-1|3`, date: n1, cls: 'H1-1', p: 3, to: '自習', t: '担当の先生の出張で自習' },
+    { id: `${n1}|H1-1|5|A`, date: n1, cls: 'H1-1', p: 5, grp: 'A', to: '数学Ⅰ', t: 'A だけ 数学Ⅰ に変更' },
+  ];
+  if (t0) chg.push({ id: `${t0}|H1-1|4`, date: t0, cls: 'H1-1', p: 4, to: '学年集会', t: '学年集会（体育館）' });
+  await store.putMany(`${Y}/hrttchg`, chg);
 }
 
 // 担任の組（1-1）の出欠・連絡事項・回収物。日付は開いた日を基準にする
@@ -77,7 +129,7 @@ async function seedHomeroom(Y, R) {
   // これまでの分（累計の確かめ用）
   const kinds = ['欠席', '欠席', '遅刻', '遅刻', '遅刻', '公欠', '不明'];
   for (let k = addDays(d, -1), n = 0; k >= `${Y}-04-01` && n < 60; k = addDays(k, -1)) {
-    if (!isSchoolDay(k)) continue;
+    if (!C.isSchoolDay(k, C.scopeOfClass(store.get(`${Y}/classes`, 'H1-1')))) continue;
     n++;
     const c = Math.floor(R() * 3);
     for (let i = 0; i < c; i++) {
@@ -113,10 +165,10 @@ async function seedLessons(Y, R) {
   const put = (pre, r) => { const k = `${Y}/${pre}-${r.date.slice(0, 7)}`; if (!files.has(k)) files.set(k, []); files.get(k).push(r); };
   const sessions = [];
   for (let k = addDays(d, -1), n = 0; k >= `${Y}-04-01` && n < 50; k = addDays(k, -1)) {
-    if (!isSchoolDay(k)) continue;
+    if (!C.isSchoolDay(k)) continue;
     n++;
     const w = new Date(`${k}T00:00:00`).getDay();
-    for (const L of lessons) for (const [sw, p] of L.slots || []) if (sw === w) sessions.push({ k, p, L });
+    for (const L of lessons) for (const [sw, p] of L.slots || []) if (sw === w && C.isSchoolDay(k, C.scopeOfLesson(L)) && !C.cutReason(k, p, C.scopeOfLesson(L))) sessions.push({ k, p, L });
   }
   sessions.reverse();   // 古い順
   const memos = {

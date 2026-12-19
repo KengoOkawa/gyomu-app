@@ -24,27 +24,20 @@ export const F = {
   picks: (ym) => `${Y}/picks-${ym}`, // 指名（月ごと）
   lsnotes: () => `${Y}/lsnotes`,    // 授業メモ
   ttchanges: () => `${Y}/ttchanges`, // 担当授業の時間割の変更（休講・追加）
+  cal: () => `${Y}/cal`,            // 年間スケジュール（休み・登校日・考査・行事・教員の予定・時程）
+  hrtt: () => `${Y}/hrtt`,          // 担任の組の時間割（版つき）
+  hrttchg: () => `${Y}/hrttchg`,    // 担任の組の時間割の変更
 };
 export const COMMON = { lock: 'common/lock', inboxlog: 'common/inboxlog' };
 // 同期するファイル。月ごとのファイルは、今月のぶんだけ挙げる（ほかの月は、OneDrive のフォルダの中身から見つける）
 export const fileList = () => {
   const ym = todayK().slice(0, 7);
   return [COMMON.lock, COMMON.inboxlog,
-    ...['year', 'classes', 'moves', 'initials', 'lessons', 'seats', 'hrperiods', 'hrdone', 'notes', 'items', 'lsnotes', 'ttchanges'].map((k) => F[k]()),
+    ...['year', 'classes', 'moves', 'initials', 'lessons', 'seats', 'hrperiods', 'hrdone', 'notes', 'items', 'lsnotes', 'ttchanges', 'cal', 'hrtt', 'hrttchg'].map((k) => F[k]()),
     F.hratt(ym), F.lsatt(ym), F.picks(ym)];
 };
 // 月ごとのファイルのうち、端末の中にあるもの（prefix は 'lsatt' など）
 export const monthFiles = (prefix) => store.fileNames().filter((f) => f.startsWith(`${Y}/${prefix}-`));
-
-// その日の時程（限 → {s: 開始, e: 終了}）。曜日ごとの既定（periods.days: {曜日: 時程のid}）が無ければ最初の時程
-export function periodTimes(day) {
-  const per = store.get(F.year(), 'periods');
-  const kinds = Array.isArray(per?.kinds) ? per.kinds : [];
-  if (!kinds.length) return {};
-  const w = new Date(`${day}T00:00:00`).getDay();
-  const k = kinds.find((x) => x.id === per.days?.[w]) || kinds[0];
-  return Object.fromEntries((k.rows || []).filter((r) => typeof r.p === 'number').map((r) => [r.p, { s: r.s, e: r.e }]));
-}
 
 // 年度の設定から、出欠記録上の学期（{name, from, to} の並び）
 export const aterms = () => (store.get(F.year(), 'aterms')?.terms || []).filter((t) => t && t.from && t.to);

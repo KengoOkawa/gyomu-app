@@ -6,7 +6,7 @@
 import * as store from './store.js';
 import * as M from './model.js';
 import { D, uid } from './util.js';
-import { isSchoolDay } from './calendar.js';
+import * as C from './calendar.js';
 
 export const KINDS = ['欠課', '遅刻', '公欠', '出停'];
 export const DET = ['保健室', 'その他'];
@@ -17,19 +17,20 @@ export const isOut = (r) => !!r && OUT.includes(r.m);
 const ym = (day) => day.slice(0, 7);
 export const sid = (day, p, L) => `${day}|${p}|${L}`;
 
-// ---------- その日の授業（時間割どおり − 休講 ＋ 追加） ----------
+// ---------- その日の授業（時間割どおり − 休講 ＋ 追加。年間スケジュールで休み・潰れる時間は cut に理由） ----------
 export const changesOn = (day) => store.list(M.F.ttchanges()).filter((c) => c.date === day);
 export function dayLessons(day) {
   const chg = changesOn(day);
   const w = D(day).getDay();
   const out = [];
-  if (isSchoolDay(day)) {
-    for (const L of M.lessons()) {
-      for (const [sw, p] of L.slots || []) {
-        if (sw !== w) continue;
-        const cancel = chg.find((c) => c.kind === 'cancel' && c.L === L.id && c.p === p);
-        out.push({ L, p, cancel: cancel || null });
-      }
+  for (const L of M.lessons()) {
+    if (!(L.slots || []).some(([sw]) => sw === w)) continue;
+    const sc = C.scopeOfLesson(L);
+    if (!C.isSchoolDay(day, sc)) continue;
+    for (const [sw, p] of L.slots || []) {
+      if (sw !== w) continue;
+      const cancel = chg.find((c) => c.kind === 'cancel' && c.L === L.id && c.p === p);
+      out.push({ L, p, cancel: cancel || null, cut: C.cutReason(day, p, sc) });
     }
   }
   for (const c of chg) {
@@ -39,7 +40,7 @@ export function dayLessons(day) {
   }
   return out.sort((a, b) => a.p - b.p || (a.L.order ?? 99) - (b.L.order ?? 99));
 }
-export const held = (day) => dayLessons(day).filter((x) => !x.cancel);
+export const held = (day) => dayLessons(day).filter((x) => !x.cancel && !x.cut);
 
 export async function setCancel(day, p, L, on) {
   const id = `${day}|${p}|${L}|cancel`;
@@ -70,15 +71,27 @@ export async function set(day, p, L, key, fn) {
   await store.put(M.F.lsatt(ym(day)), { id: aid(day, p, L, key), date: day, p, L, key, m: cur.m, md: cur.md, mt: cur.mt });
 }
 
-// 欠課時数: 担当授業 L の、from〜to の欠課の回数（生徒キー → 時数）。休講にした時間の記録は数えない
+// 欠課時数: 担当授業 L の、from〜to の欠課の回数（生徒キー → 時数）
+// 休講にした時間と、年間スケジュールで休み・潰れた時間の記録は数えない（その時間に授業を足してあれば数える）
 export function absHours(L, from, to) {
   const out = new Map();
-  const cancelled = new Set(store.list(M.F.ttchanges()).filter((c) => c.kind === 'cancel' && c.L === L).map((c) => `${c.date}|${c.p}`));
+  const chg = store.list(M.F.ttchanges()).filter((c) => c.L === L);
+  const added = new Set(chg.filter((c) => c.kind === 'add').map((c) => `${c.date}|${c.p}`));
+  const cancelled = new Set(chg.filter((c) => c.kind === 'cancel').map((c) => `${c.date}|${c.p}`));
+  const sc = C.scopeOfLesson(M.lesson(L));
+  const memo = new Map();
+  const dropped = (d, p) => {
+    const k = `${d}|${p}`;
+    if (cancelled.has(k)) return true;
+    if (added.has(k)) return false;
+    if (!memo.has(k)) memo.set(k, !C.isSchoolDay(d, sc) || !!C.cutReason(d, p, sc));
+    return memo.get(k);
+  };
   for (const f of M.monthFiles('lsatt')) {
     const m = f.slice(-7);
     if (m < ym(from) || m > ym(to)) continue;
     for (const r of store.list(f)) {
-      if (r.L !== L || r.m !== '欠課' || r.date < from || r.date > to || cancelled.has(`${r.date}|${r.p}`)) continue;
+      if (r.L !== L || r.m !== '欠課' || r.date < from || r.date > to || dropped(r.date, r.p)) continue;
       out.set(r.key, (out.get(r.key) || 0) + 1);
     }
   }

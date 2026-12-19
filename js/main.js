@@ -13,23 +13,24 @@ import * as seats from './views/seats.js';
 import * as settings from './views/settings.js';
 import * as hr from './views/homeroom.js';
 import * as ls from './views/lesson.js';
+import * as yr from './views/year.js';
 import { $, $$, md, todayK, fiscalYear, hm } from './util.js';
 import { toast, closeModal, ask } from './ui.js';
 
-export const VERSION = '0.3.0（2026-12-19）';
+export const VERSION = '0.4.0（2026-12-19）';
 const DEMO = new URLSearchParams(location.search).has('demo');
 const P = DEMO ? 'g7d.' : 'g7.';
 
 const ui = { view: sessionStorage.getItem(P + 'view') || 'hr', sub: sessionStorage.getItem(P + 'sub') || 'roster' };
-const VIEWS = { hr: '朝礼・終礼', ls: '授業', roster: '名簿・座席', set: '設定' };
+const VIEWS = { hr: '朝礼・終礼', ls: '授業', yr: '予定', roster: '名簿・座席', set: '設定' };
 
 // ---------- 描画 ----------
 function renderHead() {
   const d = ui.view === 'hr' ? hr.day() : ui.view === 'ls' ? ls.day() : todayK();
-  $('#h-date').innerHTML = `${md(d)}<small>${VIEWS[ui.view]}</small>`;
+  $('#h-date').innerHTML = ui.view === 'yr' ? `${yr.title()}<small>年間スケジュール</small>` : `${md(d)}<small>${VIEWS[ui.view]}</small>`;
   $('#h-mid').innerHTML = ui.view === 'roster'
     ? `<div class="seg"><button class="${ui.sub === 'roster' ? 'on' : ''}" data-act="sub" data-v="roster">名簿</button><button class="${ui.sub === 'seats' ? 'on' : ''}" data-act="sub" data-v="seats">座席</button></div>`
-    : ui.view === 'hr' ? hr.head() : ui.view === 'ls' ? ls.head() : '';
+    : ui.view === 'hr' ? hr.head() : ui.view === 'ls' ? ls.head() : ui.view === 'yr' ? yr.head() : '';
   renderPill();
   $$('nav.tabs button[data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === ui.view));
 }
@@ -51,6 +52,7 @@ function view() {
   el.className = `view on v-${ui.view === 'roster' ? ui.sub : ui.view}`;
   if (ui.view === 'roster') (ui.sub === 'seats' ? seats : roster).render(el);
   else if (ui.view === 'set') settings.render(el);
+  else if (ui.view === 'yr') yr.render(el);
   else if (ui.view === 'hr') hr.render(el);
   else ls.render(el);
   if (ui.view === 'ls') ls.renderPanel(true);
@@ -130,6 +132,14 @@ async function onClick(ev) {
         return;
       }
     }
+    if (act === 'y-open') {
+      const [w, k] = b.dataset.v.split('|');
+      closeModal();
+      (w === 'hr' ? hr : ls).setDay(k);
+      ui.view = w; sessionStorage.setItem(P + 'view', w); hr.closePanel(); ls.closePanel(); render();
+      return;
+    }
+    if (ui.view === 'yr') { if (await yr.onClick(act, b, render)) render(); return; }
     if (ui.view === 'hr') { if (await hr.onClick(act, b)) render(); return; }
     if (ui.view === 'ls') { if (await ls.onClick(act, b)) render(); return; }
     const v = ui.view === 'roster' ? (ui.sub === 'seats' ? seats : roster) : null;

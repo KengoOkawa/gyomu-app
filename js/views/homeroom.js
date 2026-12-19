@@ -7,7 +7,8 @@ import * as M from '../model.js';
 import * as A from '../attendance.js';
 import * as grid from './grid.js';
 import { $, esc, md, todayK, addDays, hm, stamp, uid, isDateK } from '../util.js';
-import { isSchoolDay, nextSchoolDay, weekStart } from '../calendar.js';
+import * as C from '../calendar.js';
+import * as TT from '../timetable.js';
 import { modal, closeModal, toast, ask, modalOpen } from '../ui.js';
 
 const P7 = [1, 2, 3, 4, 5, 6, 7];
@@ -16,6 +17,7 @@ const ui = { day: null, ses: null, mode: sessionStorage.getItem('g7.hrmode') || 
 
 // ---------- 今見ている日と、朝礼か終礼か ----------
 export const day = () => ui.day || todayK();
+export const setDay = (k) => { ui.day = k === todayK() ? null : k; ui.ses = null; ui.sel = null; };
 export function session() {
   const d = day();
   if (ui.ses && ui.ses.day === d) return ui.ses.v;
@@ -25,6 +27,7 @@ export function session() {
   return new Date().getHours() < 12 ? '朝' : '終';
 }
 const hrClass = () => M.hrClasses()[0] || null;
+const hrScope = () => C.scopeOfClass(hrClass());
 const label = (s) => `${s.no} ${s.ini}`.trim();
 
 export function head() {
@@ -81,7 +84,7 @@ export function render(el) {
   <div class="strip">
     <div class="r1">
       <span class="cnt">${esc(c.name)}　在籍 <b class="n">${act.length}</b>　出席 <b class="n">${act.length - out}</b></span>
-      ${isSchoolDay(d) ? '' : '<span class="tagw">授業日ではありません</span>'}
+      ${dayTags(c, d)}
       <span class="acts">
         <button class="btn sm" data-act="h-cum">累計</button>
         <button class="btn sm ${dn ? 'done' : ''}" data-act="h-done">${dn ? `${sname}の記録 完了 ${hm(dn.at)}` : `${sname}の記録を完了`}</button>
@@ -92,7 +95,48 @@ export function render(el) {
     ${unk.length ? `<div class="alert">不明のまま: ${unk.map((s) => esc(label(s))).join('、')}（連絡がついたら変える）</div>` : ''}
   </div>
   <div class="stu">${ui.mode === 'seat' ? seatGrid(c, list, d, ses) : `<div class="grid list">${cells(list, d, ses)}</div>`}</div>
-  <div class="zone">${noteCard(d, ses)}${itemCard(c, d)}</div>`;
+  <div class="zone">${noteCard(d, ses)}${itemCard(c, d)}${ttCard(c, d, ses)}</div>`;
+}
+
+// その日の行事（登校日でなければ、その理由）
+function dayTags(c, d) {
+  const info = C.dayFor(d, C.scopeOfClass(c));
+  if (!info.school) return `<span class="tagw">${esc(info.off ? info.off + '・' : '')}登校日ではありません</span>`;
+  const ev = info.rs.filter((r) => ['school', 'exam', 'event'].includes(r.kind) && r.name).map((r) => r.name);
+  return ev.length ? `<span class="evt">${esc(ev.join('・'))}</span>` : '';
+}
+
+// ---------- 時間割と変更 ----------
+function ttCell(x) {
+  if (x.cut) return `<span class="cut" title="${esc(x.cut)}"><i>${x.p}</i>—</span>`;
+  const whole = x.chg.find((y) => !y.grp);
+  if (whole) return `<span class="chg"><i>${x.p}</i>${esc(whole.to || '変更')}</span>`;
+  const ab = x.s && typeof x.s === 'object' ? x.s : null;
+  if (ab || x.chg.length) {
+    const part = (g) => { const y = x.chg.find((z) => z.grp === g); const v = y ? y.to : ab ? ab[g] : x.s; return `<em class="${y ? 'c' : ''}">${g} ${esc(v || '—')}</em>`; };
+    return `<span class="ab ${x.chg.length ? 'chg' : ''}"><i>${x.p}</i>${part('A')}${part('B')}</span>`;
+  }
+  return `<span><i>${x.p}</i>${esc(x.s || '—')}</span>`;
+}
+function ttBlock(c, k, title) {
+  const sc = C.scopeOfClass(c);
+  const row = TT.dayRow(c, k);
+  if (!row) return `<p class="sub">${title}</p><div class="chgl muted">${esc(C.dayFor(k, sc).off || '登校日ではありません')}</div>`;
+  const info = C.dayFor(k, sc);
+  const lines = TT.changesOn(c.id, k).map((x) => `<div class="chgl">${x.p}限${x.grp || ''}　${esc(x.t || `→ ${x.to}`)}</div>`);
+  if (info.cut) lines.unshift(`<div class="chgl cutl">${esc(C.cutText(info.cut))}（${esc(info.why.join('・'))}）</div>`);
+  return `<p class="sub">${title}</p>${row.length ? `<div class="ttrow">${row.map(ttCell).join('')}</div>` : ''}${lines.join('') || '<div class="chgl muted">変更なし</div>'}`;
+}
+function ttCard(c, d, ses) {
+  const nx = C.nextSchoolDay(d, 1, C.scopeOfClass(c));
+  const empty = !TT.hasTimetable(c.id) && !TT.changesOn(c.id, d).length && !TT.changesOn(c.id, nx).length;
+  // 登校日でない日は「次の登校日」だけ
+  const a = C.isSchoolDay(d, C.scopeOfClass(c)) ? ttBlock(c, d, `この日 ${md(d)}`) : `<p class="sub">この日 ${md(d)}</p><div class="chgl muted">${esc(C.dayFor(d, C.scopeOfClass(c)).off || '登校日ではありません')}</div>`;
+  const b = ttBlock(c, nx, `次の登校日 ${md(nx)}`);
+  return `<div class="card c-tt"><h3>時間割と変更<span class="muted">${esc(c.name)}</span></h3><div class="body">
+    ${empty ? '<p class="muted" style="margin:0 0 4px;font-size:13px">時間割はまだありません（アビーが受け取り箱から入れます）</p>' : ''}
+    ${ses === '終' ? b + a : a + b}
+  </div></div>`;
 }
 
 // ---------- 生徒のシート ----------
@@ -121,7 +165,7 @@ export function renderPanel(show) {
     ${r.m === '公欠' && r.md === '遅延' ? arrive(r.mp, true, false) : ''}
     ${r.m === '公欠' && r.md === '非常変災' ? arrive(r.mp, true, true) : ''}
     ${r.m === '公欠' && r.md && r.md !== '遅延' && r.md !== '非常変災' ? tchips('時間（任意）', 'mp', r.mp, true) : ''}
-    ${A.PERIOD_KINDS.includes(r.m) ? (per ? `<div class="chips"><span class="lb">期間</span><span>${md(per.from)}〜${md(per.to)} を登録済み</span><button class="chip" data-act="h-perx">この日より後を取り消す</button></div>` : `<div class="chips"><span class="lb">何日も続くとき</span><input class="inp" type="date" id="h-to" value="${nextSchoolDay(nextSchoolDay(d))}" min="${addDays(d, 1)}" style="flex:0 1 11em"><button class="chip" data-act="h-per">この日まで${r.m}で登録</button></div>`) : ''}
+    ${A.PERIOD_KINDS.includes(r.m) ? (per ? `<div class="chips"><span class="lb">期間</span><span>${md(per.from)}〜${md(per.to)} を登録済み</span><button class="chip" data-act="h-perx">この日より後を取り消す</button></div>` : `<div class="chips"><span class="lb">何日も続くとき</span><input class="inp" type="date" id="h-to" value="${C.nextSchoolDay(C.nextSchoolDay(d, 1, hrScope()), 1, hrScope())}" min="${addDays(d, 1)}" style="flex:0 1 11em"><button class="chip" data-act="h-per">この日まで${r.m}で登録</button></div>`) : ''}
     ${r.e ? `<div class="chips"><span class="lb">早退の詳細</span>${A.DET['早退'].map((x) => `<button class="chip ${r.ed === x ? 'on' : ''}" data-act="h-ed" data-v="${x}">${x}</button>`).join('')}${r.ed === 'その他' ? `<input class="inp" id="h-et" placeholder="内容" value="${esc(r.et || '')}" autocomplete="off">` : ''}</div>${tchips('早退', 'ep', r.ep, false)}` : ''}
     ${dr && dr.log?.length ? `<div class="log">経過: ${logs(dr)}</div>` : r.per ? '<div class="log">期間の登録から出ています</div>' : ''}
   </div>`;
@@ -208,7 +252,7 @@ function openItemForm(id) {
   ui.itemK = it ? it.kind : '回収';
   modal(it ? '回収物・生徒タスクを直す' : '回収物・生徒タスクを追加', `<input class="inp" id="a-t" placeholder="名前（例: 進路希望調査票）" style="width:100%" value="${esc(it?.title || '')}" autocomplete="off">
     <div class="chips"><span class="lb">種類</span><div class="seg" id="a-k">${[['回収', '回収物'], ['タスク', '生徒タスク']].map(([v, t]) => `<button class="${ui.itemK === v ? 'on' : ''}" data-act="h-ak" data-v="${v}">${t}</button>`).join('')}</div></div>
-    <div class="chips"><span class="lb">期限</span><input class="inp" type="date" id="a-d" value="${it?.due || nextSchoolDay(day())}" style="flex:0 1 11em"></div>`,
+    <div class="chips"><span class="lb">期限</span><input class="inp" type="date" id="a-d" value="${it?.due || C.nextSchoolDay(day(), 1, hrScope())}" style="flex:0 1 11em"></div>`,
   `<button class="btn pri" data-act="h-item-save">${it ? '保存する' : '追加する'}</button>`);
 }
 
@@ -223,7 +267,7 @@ function openCum() {
   const T = terms.find((t) => t.name === v);
   if (T) { from = T.from; to = T.to < d ? T.to : d; desc = `${T.name}（出欠記録上） ${md(T.from)}〜${T.to < d ? md(T.to) : 'この日'}`; }
   else if (v === 'year') { from = M.yearStart(); to = d; desc = `年度の累計 ${md(from)}〜この日`; }
-  else { from = weekStart(d); to = d; desc = `今週 ${md(from)}〜この日`; }
+  else { from = C.weekStart(d); to = d; desc = `今週 ${md(from)}〜この日`; }
   const act = M.active(M.students(c.id, d));
   const cnt = A.counts(act.map((s) => s.key), from, to);
   const tot = Object.fromEntries(A.ALL.map((k) => [k, 0]));
@@ -245,7 +289,7 @@ export async function onClick(act, b) {
   const v = b.dataset.v;
   switch (act) {
     case 'h-prev': case 'h-next': {
-      const n = nextSchoolDay(d, act === 'h-next' ? 1 : -1);
+      const n = C.nextSchoolDay(d, act === 'h-next' ? 1 : -1, hrScope());
       if (n < M.yearStart() || n > M.yearEnd()) { toast('ほかの年度の日には移れません'); return true; }
       ui.day = n === todayK() ? null : n; ui.sel = null; return true;
     }

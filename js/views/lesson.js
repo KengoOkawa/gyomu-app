@@ -7,13 +7,14 @@ import * as R from '../lessonrec.js';
 import * as A from '../attendance.js';
 import * as grid from './grid.js';
 import { $, esc, md, todayK, addDays } from '../util.js';
-import { isSchoolDay, nextSchoolDay } from '../calendar.js';
+import * as C from '../calendar.js';
 import { modal, closeModal, toast } from '../ui.js';
 
 const SCOL = { ab: 'var(--danger)', la: 'var(--warn)', sus: 'var(--sus)', off: 'var(--off)' };
 const ui = { day: null, cur: null, mode: sessionStorage.getItem('g7.lsmode') || 'list', sel: null, flash: null, addP: null };
 
 export const day = () => ui.day || todayK();
+export const setDay = (k) => { ui.day = k === todayK() ? null : k; ui.cur = null; ui.sel = null; };
 const col = (L) => (/^[a-z]+$/.test(L.color || '') ? `var(--c-${L.color})` : 'var(--line-strong)');
 const lname = (L) => `${L.label} ${L.subject}`;
 const toMin = (s) => { const [h, m] = String(s || '').split(':').map(Number); return h * 60 + (m || 0); };
@@ -29,7 +30,7 @@ function current(d, list) {
   if (!list.length) return null;
   if (ui.cur && ui.cur.day === d) { const f = list.find((x) => `${x.p}|${x.L.id}` === ui.cur.v); if (f) return f; }
   if (d !== todayK()) return list[0];
-  const times = M.periodTimes(d);
+  const times = C.periodTimes(d);
   if (!Object.keys(times).length) return list[0];
   const now = new Date().getHours() * 60 + new Date().getMinutes();
   return list.find((x) => times[x.p] && now <= toMin(times[x.p].e)) || list[list.length - 1];
@@ -38,7 +39,7 @@ function current(d, list) {
 function ctx() {
   const d = day();
   const all = R.dayLessons(d);
-  const list = all.filter((x) => !x.cancel);
+  const list = all.filter((x) => !x.cancel && !x.cut);
   const x = current(d, list);
   if (!x) return { d, all, list, x: null };
   const L = x.L;
@@ -65,11 +66,22 @@ function absLine(c) {
 }
 
 function tabs(c) {
-  const t = M.periodTimes(c.d);
+  const t = C.periodTimes(c.d);
   const changed = c.all.some((x) => x.cancel || x.add);
+  const cut = c.all.some((x) => x.cut);
   return `<div class="ltabs">${c.list.map((x) => `<button class="ltab ${c.x && x === c.x ? 'on' : ''}" style="--lc:${col(x.L)}" data-act="l-tab" data-v="${x.p}|${esc(x.L.id)}"><b>${x.p}限${t[x.p] ? ' ' + esc(t[x.p].s) : ''}${x.add ? '・追加' : ''}</b>${esc(lname(x.L))}</button>`).join('')}
-    <button class="ltab chg ${changed ? 'warn' : ''}" data-act="l-chg"><b>${changed ? '変更あり' : '時間割'}</b>この日の授業</button></div>`;
+    <button class="ltab chg ${changed || cut ? 'warn' : ''}" data-act="l-chg"><b>${changed ? '変更あり' : cut ? '行事あり' : '時間割'}</b>この日の授業</button></div>`;
 }
+
+// 授業が無い理由（行事で潰れた・登校日でない）
+function noneWhy(c) {
+  const cut = [...new Set(c.all.filter((x) => x.cut).map((x) => x.cut))];
+  if (cut.length) return `（${esc(cut.join('・'))}）`;
+  const info = C.dayFor(c.d, null);
+  return info.school ? '' : `（${esc(info.off || '登校日ではありません')}）`;
+}
+// 担当授業のどれかの学年が登校する日
+const teachDay = (n) => M.lessons().some((L) => C.isSchoolDay(n, C.scopeOfLesson(L))) || R.dayLessons(n).some((x) => x.add);
 
 export function render(el) {
   if (!M.lessons().length) {
@@ -80,7 +92,7 @@ export function render(el) {
   const c = ctx();
   if (!c.x) {
     el.classList.add('v-ls0');
-    el.innerHTML = `${tabs(c)}<div class="stu"><div class="empty"><div>この日の授業はありません${isSchoolDay(c.d) ? '' : '（授業日ではありません）'}。<br><button class="btn" data-act="l-next" style="margin-top:10px">次の授業日へ</button></div></div></div>`;
+    el.innerHTML = `${tabs(c)}<div class="stu"><div class="empty"><div>この日の授業はありません${noneWhy(c)}。<br><button class="btn" data-act="l-nextls" style="margin-top:10px">次の授業の日へ</button></div></div></div>`;
     return;
   }
   const L = c.L;
@@ -88,7 +100,7 @@ export function render(el) {
   const out = c.act.filter((s) => R.isOut(R.rec(c.d, c.p, L.id, s.key))).length;
   const hours = R.absHours(L.id, M.yearStart(), c.d);
   const { done } = R.cycle(L.id);
-  const t = M.periodTimes(c.d)[c.p];
+  const t = C.periodTimes(c.d)[c.p];
   el.innerHTML = `${tabs(c)}
   <div class="strip">
     <div class="r1"><span class="cnt">${c.p}限${t ? ` ${esc(t.s)}–${esc(t.e)}` : ''}　<b class="lname" style="--lc:${col(L)}">${esc(lname(L))}</b>　在籍 <b class="n">${c.act.length}</b>　出席 <b class="n">${c.act.length - out}</b></span>${c.mixed ? `<span class="muted" style="font-size:13px">${esc(M.membersLabel(L))}</span>` : ''}</div>
@@ -193,7 +205,7 @@ function openChange() {
   const lsel = $('#l-addL')?.value;
   modal(`${md(d)} の授業`, `<p class="muted" style="margin:0;font-size:13px">時間割の変更（休講・別の時間への移動など）を、この日だけ反映します。休講にした時間は、欠課時数に数えません。</p>
     <div class="sub">時間割どおりの授業</div>
-    ${base.map((x) => `<div class="chrow ${x.cancel ? 'cx' : ''}"><span>${x.p}限 ${esc(lname(x.L))}${x.cancel ? '（休講）' : ''}</span><button class="btn sm" data-act="l-cx" data-v="${x.p}|${esc(x.L.id)}">${x.cancel ? '休講を取り消す' : '休講にする'}</button></div>`).join('') || `<p class="muted" style="margin:0;font-size:14px">${isSchoolDay(d) ? 'なし' : 'なし（授業日ではありません）'}</p>`}
+    ${base.map((x) => x.cut ? `<div class="chrow cx"><span>${x.p}限 ${esc(lname(x.L))}（${esc(x.cut)}）</span><span class="muted" style="font-size:13px">年間スケジュール</span></div>` : `<div class="chrow ${x.cancel ? 'cx' : ''}"><span>${x.p}限 ${esc(lname(x.L))}${x.cancel ? '（休講）' : ''}</span><button class="btn sm" data-act="l-cx" data-v="${x.p}|${esc(x.L.id)}">${x.cancel ? '休講を取り消す' : '休講にする'}</button></div>`).join('') || `<p class="muted" style="margin:0;font-size:14px">なし${(() => { const i = C.dayFor(d, null); return i.school ? '' : `（${esc(i.off || '登校日ではありません')}）`; })()}</p>`}
     ${added.length ? `<div class="sub">足した授業</div>${added.map((x) => `<div class="chrow"><span>${x.p}限 ${esc(lname(x.L))}</span><button class="btn sm" data-act="l-adx" data-v="${x.p}|${esc(x.L.id)}">消す</button></div>`).join('')}` : ''}
     <div class="sub">授業を足す（移動してきた授業・補講など）</div>
     <div class="chips"><select class="inp" id="l-addL" style="flex:1 1 12em">${M.lessons().map((L) => `<option value="${esc(L.id)}" ${lsel === L.id ? 'selected' : ''}>${esc(lname(L))}</option>`).join('')}</select></div>
@@ -206,8 +218,13 @@ export async function onClick(act, b) {
   const v = b.dataset.v;
   const d = day();
   switch (act) {
+    case 'l-nextls': {
+      const n = C.nextSchoolDay(d, 1, null, (x) => R.held(x).length > 0);
+      if (n > M.yearEnd()) { toast('この年度には、この先の授業がありません'); return true; }
+      ui.day = n === todayK() ? null : n; ui.sel = null; return true;
+    }
     case 'l-prev': case 'l-next': {
-      const n = nextSchoolDay(d, act === 'l-next' ? 1 : -1);
+      const n = C.nextSchoolDay(d, act === 'l-next' ? 1 : -1, null, teachDay);
       if (n < M.yearStart() || n > M.yearEnd()) { toast('ほかの年度の日には移れません'); return true; }
       ui.day = n === todayK() ? null : n; ui.sel = null; return true;
     }
