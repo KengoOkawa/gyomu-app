@@ -83,7 +83,7 @@ function one() {
 function busy(k, p) {
   if (AW.awayAt(k, p)) return '不在';
   const it = P.itemsOn(k).find((x) => x.row === p && !x.cancel);
-  return it ? (it.type === 'lesson' ? it.L.label : it.r.t) : '';
+  return it ? (it.type === 'lesson' ? it.L.label : it.type === 'mt' ? it.x.t : it.r.t) : '';
 }
 function mvChips() {
   const m = ui.mv;

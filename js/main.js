@@ -16,24 +16,28 @@ import * as ls from './views/lesson.js';
 import * as yr from './views/year.js';
 import * as wk from './views/week.js';
 import * as aw from './views/away.js';
+import * as mt from './views/meetings.js';
 import { $, $$, md, todayK, fiscalYear, hm } from './util.js';
 import { toast, closeModal, ask } from './ui.js';
 
-export const VERSION = '0.8.0（2026-12-19）';
+export const VERSION = '0.9.0（2026-12-19）';
 const DEMO = new URLSearchParams(location.search).has('demo');
 const P = DEMO ? 'g7d.' : 'g7.';
 
 const ui = { view: sessionStorage.getItem(P + 'view') || 'hr', sub: sessionStorage.getItem(P + 'sub') || 'roster', ysub: sessionStorage.getItem(P + 'ysub') || 'week' };
+const YSUB = { week: { v: wk, t: 'スケジュール帳' }, year: { v: yr, t: '年間スケジュール' }, meet: { v: mt, t: '面談の日程' } };
+if (!YSUB[ui.ysub]) ui.ysub = 'week';
 const VIEWS = { hr: '朝礼・終礼', ls: '授業', yr: '予定', roster: '名簿・座席', set: '設定' };
 
 // ---------- 描画 ----------
 function renderHead() {
   const d = ui.view === 'hr' ? hr.day() : ui.view === 'ls' ? ls.day() : todayK();
-  $('#h-date').innerHTML = ui.view === 'yr' ? (ui.ysub === 'week' ? `${wk.title()}<small>スケジュール帳</small>` : `${yr.title()}<small>年間スケジュール</small>`) : `${md(d)}<small>${VIEWS[ui.view]}</small>`;
+  $('#h-date').innerHTML = ui.view === 'yr' ? `${YSUB[ui.ysub].v.title()}<small>${YSUB[ui.ysub].t}</small>` : `${md(d)}<small>${VIEWS[ui.view]}</small>`;
+  $('#h-date').classList.toggle('yr', ui.view === 'yr');
   $('#h-mid').innerHTML = ui.view === 'roster'
     ? `<div class="seg"><button class="${ui.sub === 'roster' ? 'on' : ''}" data-act="sub" data-v="roster">名簿</button><button class="${ui.sub === 'seats' ? 'on' : ''}" data-act="sub" data-v="seats">座席</button></div>`
     : ui.view === 'hr' ? hr.head() : ui.view === 'ls' ? ls.head()
-    : ui.view === 'yr' ? `<div class="seg"><button class="${ui.ysub === 'week' ? 'on' : ''}" data-act="ysub" data-v="week">週</button><button class="${ui.ysub === 'year' ? 'on' : ''}" data-act="ysub" data-v="year">年間</button></div>${ui.ysub === 'week' ? wk.head() : yr.head()}` : '';
+    : ui.view === 'yr' ? `<div class="seg"><button class="${ui.ysub === 'week' ? 'on' : ''}" data-act="ysub" data-v="week">週</button><button class="${ui.ysub === 'year' ? 'on' : ''}" data-act="ysub" data-v="year">年間</button><button class="${ui.ysub === 'meet' ? 'on' : ''}" data-act="ysub" data-v="meet">面談</button></div>${YSUB[ui.ysub].v.head()}` : '';
   renderPill();
   $$('nav.tabs button[data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === ui.view));
 }
@@ -52,10 +56,10 @@ function renderPill() {
 
 function view() {
   const el = $('#view');
-  el.className = `view on v-${ui.view === 'roster' ? ui.sub : ui.view === 'yr' && ui.ysub === 'week' ? 'week' : ui.view}`;
+  el.className = `view on v-${ui.view === 'roster' ? ui.sub : ui.view === 'yr' && ui.ysub !== 'year' ? ui.ysub : ui.view}`;
   if (ui.view === 'roster') (ui.sub === 'seats' ? seats : roster).render(el);
   else if (ui.view === 'set') settings.render(el);
-  else if (ui.view === 'yr') (ui.ysub === 'week' ? wk : yr).render(el);
+  else if (ui.view === 'yr') YSUB[ui.ysub].v.render(el);
   else if (ui.view === 'hr') hr.render(el);
   else ls.render(el);
   if (ui.view === 'ls') ls.renderPanel(true);
@@ -154,6 +158,12 @@ async function onClick(ev) {
       ui.view = 'yr'; ui.ysub = 'week'; sessionStorage.setItem(P + 'view', 'yr'); sessionStorage.setItem(P + 'ysub', 'week'); hr.closePanel(); ls.closePanel(); render();
       return;
     }
+    if (act === 'mt-go') {   // スケジュール帳・朝礼と終礼の予定から、面談の日程へ
+      mt.show(b.dataset.v);
+      ui.view = 'yr'; ui.ysub = 'meet'; sessionStorage.setItem(P + 'view', 'yr'); sessionStorage.setItem(P + 'ysub', 'meet'); hr.closePanel(); ls.closePanel(); render();
+      return;
+    }
+    if (act.startsWith('mt-')) { if (await mt.onClick(act, b)) render(); return; }
     // 出張・年休の日の授業、予定・やることの操作（スケジュール帳・朝礼と終礼の予定・授業の画面から）
     if (act.startsWith('aw-')) { if (await aw.onClick(act, b)) render(); return; }
     if (act.startsWith('w-')) { if (await wk.onClick(act, b)) render(); return; }
@@ -171,6 +181,7 @@ async function onClick(ev) {
 
 async function onChange(ev) {
   if (String(ev.target.id).startsWith('aw-')) { aw.onChange(ev.target); return; }
+  if (String(ev.target.id).startsWith('mt-')) { if (mt.onChange(ev.target)) render(); return; }
   if (ui.view === 'hr' || ui.view === 'ls') { try { if (await (ui.view === 'hr' ? hr : ls).onChange(ev.target)) render(); } catch (e) { console.error(e); toast(`保存できませんでした: ${e.message}`); } return; }
   const v = ui.view === 'roster' ? (ui.sub === 'seats' ? seats : roster) : null;
   try { if (v && (await v.onChange(ev.target, render))) render(); } catch (e) { console.error(e); toast(`保存できませんでした: ${e.message}`); }

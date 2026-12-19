@@ -30,6 +30,7 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // 時刻 'HH:MM'
 export const toMin = (s) => { const [h, m] = String(s || '').split(':').map(Number); return Number.isFinite(h) ? h * 60 + (m || 0) : null; };
+export const fromMin = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 export const isTime = (s) => /^\d{1,2}:\d{2}$/.test(s || '');
 
 // 曜日-限（[1,3] → 月3）

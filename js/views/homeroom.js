@@ -15,6 +15,8 @@ import * as S from '../syllabus.js';
 import * as AW from '../away.js';
 import * as wk from './week.js';
 import * as av from './away.js';
+import * as MT from '../meetings.js';
+import * as mt from './meetings.js';
 import { modal, closeModal, toast, ask, modalOpen } from '../ui.js';
 
 const P7 = [1, 2, 3, 4, 5, 6, 7];
@@ -155,6 +157,7 @@ function planRows(k, full) {
       const sm = it.self ? it.self.task : full && ct ? ct.text : '';
       return `<button class="dl" style="--col:${wk.col(it.L)}" data-act="w-ls" data-v="${k}|${it.p}|${esc(it.L.id)}"><span class="tm">${esc(it.when)}</span><span class="tx ${it.cancel ? 'cx' : ''}">${esc(it.L.label)} ${esc(it.L.subject)}${it.cancel ? '<i>休講</i>' : it.add ? '<i>追加</i>' : ''}${av.badge(it.self, true)}${ct?.quiz && !it.self ? `<em>${esc(ct.quiz)}</em>` : ''}${sm ? `<small>${esc(sm)}</small>` : ''}</span></button>`;
     }
+    if (it.type === 'mt') return `<button class="dl pl" data-act="mt-go" data-v="${esc(it.x.id)}|${k}"><span class="tm">${esc(it.when)}</span><span class="tx">${esc(mt.itemName(it))}${mt.itemList(it)}</span></button>`;
     return `<button class="dl pl ${it.r.away ? 'aw' : ''}" data-act="w-pl" data-v="${k}|${esc(it.r.id)}"><span class="tm">${esc(it.when)}</span><span class="tx">${esc(it.r.away ? AW.why(it.r) : it.r.t)}${it.r.rep === 'w' ? '<i>毎週</i>' : ''}</span></button>`;
   }).join('');
 }
@@ -212,6 +215,7 @@ export function renderPanel(show) {
   const tchips = (lbl, f, cur, withDay) => `<div class="chips"><span class="lb">${lbl}</span>${(withDay ? ['1日', ...P7.map((n) => `${n}限から`)] : P7.map((n) => `${n}限から`)).map((v) => `<button class="chip ${cur === v ? 'on' : ''}" data-act="h-p" data-f="${f}" data-v="${v}">${v}</button>`).join('')}</div>`;
   const logs = (dayRecOrNull) => (dayRecOrNull?.log || []).map((l) => esc(`${new Date(l.at).toDateString() === new Date().toDateString() ? hm(l.at) : stamp(l.at)} ${l.s}`)).join(' → ');
   const dr = A.dayRec(d, s.key);
+  const meet = MT.nextOf(s.key, d);
   p.innerHTML = `<div class="ph"><span class="who">${s.no}<small>${esc(s.ini)}${s.grp ? `・${s.grp}` : ''}</small></span><span class="now">${esc(A.summary(r) || '出席')}</span><button class="btn sm" data-act="h-close">閉じる</button></div>
   <div class="pb">
     <div class="sbtns">${A.KINDS.map((m) => `<button class="sb ${r.m === m ? 'on' : ''}" style="--sc:${SCOL[A.CLS[m]]}" data-act="h-m" data-v="${m}">${m}</button>`).join('')}<button class="sb ${r.e ? 'on' : ''}" style="--sc:${SCOL.el}" data-act="h-e">早退</button><button class="sb clr" data-act="h-clr">出席に戻す</button></div>
@@ -222,6 +226,7 @@ export function renderPanel(show) {
     ${r.m === '公欠' && r.md && r.md !== '遅延' && r.md !== '非常変災' ? tchips('時間（任意）', 'mp', r.mp, true) : ''}
     ${A.PERIOD_KINDS.includes(r.m) ? (per ? `<div class="chips"><span class="lb">期間</span><span>${md(per.from)}〜${md(per.to)} を登録済み</span><button class="chip" data-act="h-perx">この日より後を取り消す</button></div>` : `<div class="chips"><span class="lb">何日も続くとき</span><input class="inp" type="date" id="h-to" value="${C.nextSchoolDay(C.nextSchoolDay(d, 1, hrScope()), 1, hrScope())}" min="${addDays(d, 1)}" style="flex:0 1 11em"><button class="chip" data-act="h-per">この日まで${r.m}で登録</button></div>`) : ''}
     ${r.e ? `<div class="chips"><span class="lb">早退の詳細</span>${A.DET['早退'].map((x) => `<button class="chip ${r.ed === x ? 'on' : ''}" data-act="h-ed" data-v="${x}">${x}</button>`).join('')}${r.ed === 'その他' ? `<input class="inp" id="h-et" placeholder="内容" value="${esc(r.et || '')}" autocomplete="off">` : ''}</div>${tchips('早退', 'ep', r.ep, false)}` : ''}
+    ${meet ? `<div class="log">${esc(meet.x.t)}: ${meet.d === d ? 'この日' : md(meet.d)} ${meet.s}</div>` : ''}
     ${dr && dr.log?.length ? `<div class="log">経過: ${logs(dr)}</div>` : r.per ? '<div class="log">期間の登録から出ています</div>' : ''}
   </div>`;
   p.classList.add('on');

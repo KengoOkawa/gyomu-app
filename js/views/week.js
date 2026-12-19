@@ -10,6 +10,7 @@ import * as C from '../calendar.js';
 import * as P from '../plans.js';
 import * as AW from '../away.js';
 import * as av from './away.js';
+import * as mt from './meetings.js';
 import { $, esc, md, todayK, addDays, D, K, WD, isDateK } from '../util.js';
 import { modal, closeModal, toast, ask } from '../ui.js';
 import * as yr from './year.js';
@@ -68,9 +69,11 @@ function chip(k, it, showWhen) {
   if (it.type === 'lesson') {
     return `<button class="wi ${it.cancel ? 'cx' : ''}" style="--col:${col(it.L)}" data-act="w-ls" data-v="${k}|${it.p}|${esc(it.L.id)}">${when}${av.badge(it.self)}${esc(it.L.label)} ${esc(it.L.subject)}${it.cancel ? '<i>休講</i>' : it.add ? '<i>追加</i>' : ''}</button>`;
   }
+  if (it.type === 'mt') return `<button class="wi pl" data-act="mt-go" data-v="${esc(it.x.id)}|${k}">${when}${esc(mt.itemName(it))}</button>`;
   return `<button class="wi pl ${it.r.away ? 'aw' : ''}" data-act="w-pl" data-v="${k}|${esc(it.r.id)}">${when}${esc(planName(it.r))}${it.r.rep === 'w' ? '<i>毎週</i>' : ''}</button>`;
 }
 function row(k, it) {
+  if (it.type === 'mt') return `<button class="wrow pl" data-act="mt-go" data-v="${esc(it.x.id)}|${k}"><span class="tm">${esc(it.when)}</span><span class="tx">${esc(mt.itemName(it))}${mt.itemList(it)}</span></button>`;
   const text = it.type === 'lesson' ? `${esc(it.L.label)} ${esc(it.L.subject)}${it.cancel ? '（休講）' : it.add ? '（追加）' : ''}${av.badge(it.self, true)}` : `${esc(planName(it.r))}${it.r.rep === 'w' ? ' <i>毎週</i>' : ''}`;
   const act = it.type === 'lesson' ? `data-act="w-ls" data-v="${k}|${it.p}|${esc(it.L.id)}"` : `data-act="w-pl" data-v="${k}|${esc(it.r.id)}"`;
   return `<button class="wrow ${it.type === 'plan' ? 'pl' : ''} ${it.r?.away ? 'aw' : ''} ${it.cancel ? 'cx' : ''}" ${act} ${it.type === 'lesson' ? `style="--col:${col(it.L)}"` : ''}><span class="tm">${esc(it.when)}</span><span class="tx">${text}</span></button>`;

@@ -48,6 +48,17 @@ header.bar {
 }
 .date { font-family: var(--font-display); font-weight: 700; font-size: 20px; white-space: nowrap; }
 .date small { font: 500 14px var(--font-body); color: var(--muted); margin-left: 6px; }
+/* 予定: 幅が狭いときは、画面の名前を省いて見出しを1段にする（となりの「週・年間・面談」でわかる） */
+@media (max-width: 900px) { .date.yr small { display: none; } }
+/* スマホ: 1段目に題名と同期・ロック、2段目に切り替えのボタン */
+@media (max-width: 600px) {
+  header.bar { gap: 6px 8px; }
+  header.bar .right { order: 1; }
+  #h-mid { order: 2; width: 100%; gap: 6px; }
+  #h-mid:empty { display: none; }
+  #h-mid .btn.sm { padding: 0 8px; font-size: 13px; }
+  #h-mid .dnav .btn { min-width: 36px; }
+}
 #h-mid { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .right { margin-left: auto; display: flex; gap: 8px; align-items: center; }
 .pill { border: 1px solid var(--line-strong); background: var(--surface); border-radius: 18px; min-height: 36px; padding: 0 12px; font-size: 13px; color: var(--muted); white-space: nowrap; }
@@ -57,7 +68,7 @@ header.bar {
 .pill.demo { color: var(--sus); border-color: var(--sus); background: var(--sus-soft); font-weight: 700; }
 .seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 9px; overflow: hidden; background: var(--surface); }
 .seg button { border: 0; background: none; min-height: 40px; padding: 0 14px; font-size: 15px; white-space: nowrap; flex: none; }
-@media (max-width: 600px) { .seg button { padding: 0 10px; } }
+@media (max-width: 600px) { .seg button { padding: 0 9px; font-size: 14px; } }
 .seg button + button { border-left: 1px solid var(--line-strong); }
 .seg button.on { background: var(--accent); color: var(--on-accent); font-weight: 700; }
 .btn { border: 1px solid var(--line-strong); background: var(--surface); border-radius: 9px; min-height: 44px; padding: 0 14px; font-size: 15px; white-space: nowrap; }
@@ -467,3 +478,53 @@ em.sfb.ok, .dl em.sfb.ok { color: var(--ok); background: var(--ok-soft); }
 .dl .tt small.over { color: var(--danger); font-weight: 700; }
 .dl .tt small.today { color: var(--warn); font-weight: 700; }
 .c-plan .sub.dh { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; color: var(--fg); font-size: 13px; }
+
+/* ---------- 面談の日程（三者面談など） ---------- */
+.v-meet { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "form" "bd" "pal"; }
+.v-meet .sform { grid-area: form; font-size: 15px; }
+.v-meet .sform b { font-size: 18px; }
+.v-meet .sform .muted { font-size: 14px; }
+.v-meet > .empty { grid-area: 1 / 1 / -1 / -1; }
+.mbd { grid-area: bd; overflow: auto; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(152px, 1fr); gap: 8px; align-items: start; align-content: start; }
+.v-meet .palette { grid-area: pal; max-height: 40vh; align-content: start; }
+@media (max-width: 600px) { .v-meet .palette { max-height: 34vh; } }
+@media (min-aspect-ratio: 5/4) and (min-width: 820px) {
+  .v-meet { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "form form" "bd pal"; }
+  .v-meet .palette { max-height: none; }
+}
+.mcol { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.mcol.td { border-color: var(--accent); }
+.mcol > h3 { position: sticky; top: 0; z-index: 1; background: var(--surface); border-bottom: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0; font-size: 15px; padding: 6px 8px; display: flex; align-items: baseline; gap: 0 6px; white-space: nowrap; }
+.mcol > h3 > span { flex: none; }
+.mcol.td > h3 { background: var(--accent-soft); }
+.mcol > h3 small { font: 400 11px var(--font-body); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.mcol > h3 .muted { margin-left: auto; font: 400 12px var(--font-body); }
+.ms { display: flex; gap: 8px; align-items: center; width: 100%; min-height: 44px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; padding: 3px 8px; line-height: 1.25; color: var(--fg); }
+.ms:last-child { border-bottom: 0; border-radius: 0 0 var(--radius) var(--radius); }
+.ms .tm { flex: none; width: 3.1em; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ms .mb { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.ms.in { background: var(--accent-soft); border-bottom-color: var(--surface); }
+.ms.no { background: var(--hatch); font-size: 13px; }
+.ms.sel { outline: 3px solid var(--accent); outline-offset: -3px; }
+.mw { font-size: 14px; white-space: nowrap; letter-spacing: .03em; }
+.mw b { font-size: 19px; margin-right: 5px; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.mw.ok { color: var(--muted); }
+.ms em { font-style: normal; font-size: 11px; font-weight: 700; border-radius: 4px; padding: 0 4px; margin-left: 5px; color: var(--ok); background: var(--ok-soft); }
+.ms em.ng { color: var(--danger); background: var(--danger-soft); }
+.ms small { flex-basis: 100%; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms small.w { color: var(--warn); }
+.mcol.past .ms { color: var(--muted); }
+.palette .big { font-size: 17px; }
+.palette .hint { font-size: 14px; }
+.v-meet .nums { grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); }
+.v-meet .nb { min-height: 50px; }
+.nb.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.nb.on small, .v-meet .nb.on small.nt { color: inherit; }
+.nb small.nt { color: var(--warn); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 3px; }
+.mday .inp { flex: 0 1 8em; min-width: 6.5em; }
+.mday .inp[type="date"] { flex: 0 1 10.5em; }
+/* スケジュール帳（1日ずつ）と朝礼・終礼の予定に出す、その日の番号 */
+.dl .tx small.mtl, .wrow .tx small.mtl { display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 13px; color: var(--muted); white-space: normal; overflow: visible; }
+.mtl span { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mtl b { color: var(--fg); }
+.mtl span.ok, .mtl span.ok b { color: var(--faint); }

@@ -8,6 +8,7 @@ import * as C from './calendar.js';
 import * as S from './syllabus.js';
 import * as LR from './lessonrec.js';
 import * as AW from './away.js';
+import * as MT from './meetings.js';
 
 export const DEMO_PIN = '1234';
 
@@ -67,6 +68,7 @@ export async function seed(Y) {
   await seedLessons(Y, R);
   await seedSyllabus(Y);
   await seedPlans(Y);
+  await seedMeetings();
   await lock.presetDemo(DEMO_PIN);
 }
 
@@ -349,6 +351,22 @@ async function seedPlans(Y) {
     { id: 't-d4', t: '実験器具の注文', at: now - 3e8 },
     { id: 't-d5', t: '保護者への連絡', due: addDays(t, -1), at: now - 8e8, done: now - 2e7 },
   ]);
+}
+
+// 三者面談の例: きょう（平日なら）から3日間。半分ほど入れて、残りは「まだ」にしておく
+async function seedMeetings() {
+  const t = todayK();
+  const days = [];
+  for (let k = t; days.length < 3; k = addDays(k, 1)) { const w = new Date(`${k}T00:00:00`).getDay(); if (w >= 1 && w <= 5 && !C.isHoliday(k)) days.push(k); }
+  if (days[2] > M.yearEnd()) return;
+  const x = { id: 'm-demo1', t: '三者面談', cls: 'H1-1', len: 15, days: days.map((d) => ({ d, s: '14:00', e: '17:00' })), off: [MT.slotKey(days[0], '15:30'), MT.slotKey(days[1], '15:30')] };
+  await MT.saveSet(x);
+  const free = MT.slots(x).filter((y) => !y.off);
+  const nos = [14, 3, 22, 7, 18, 1, 26, 11, 5, 30, 16, 2, 24, 19, 8, 13];   // 9番は転出
+  const at = free.filter((y) => y.s >= '15:00' || y.d === days[2]);
+  const memo = { 7: '16時以降', 10: '2日目は不可', 21: 'オンライン', 28: '最後の枠がよい' };
+  await MT.change(x, nos.map((no, i) => [M.skey('H1-1', no), (r) => { if (at[i]) { r.date = at[i].d; r.s = at[i].s; } if (memo[no]) r.note = memo[no]; }]));
+  await MT.change(x, [10, 21, 28].map((no) => [M.skey('H1-1', no), (r) => { r.note = memo[no]; }]));
 }
 
 // 受け取り箱の試し（アビーが置くファイルと同じ形）
