@@ -1,12 +1,15 @@
 // views/week.js — スケジュール帳（週）
 // iPad・PC: 月〜金の表（朝・1〜7限・放課後）＋ 土日 ＋ やること。スマホの幅: 1日ずつ（曜日を選ぶ）。
 // 授業は時間割どおり（休講・追加・行事で潰れる時間を反映）。予定は1回だけと毎週。やることは期限つき・なし。
+// 出張・年休（いない予定）を入れると、その時間の授業が自習になり、授業の一覧（away.js）が開く。課題の準備がまだの授業は「やること」の上にも出す。
 // 1〜7限は「◯限」、それ以外（8限・時刻指定）は時刻で出す。やることの完了は確認を挟む。
 // 日付の見出しをタップすると、年間スケジュールのその日（行事・時程）を開く。
 
 import * as M from '../model.js';
 import * as C from '../calendar.js';
 import * as P from '../plans.js';
+import * as AW from '../away.js';
+import * as av from './away.js';
 import { $, esc, md, todayK, addDays, D, K, WD, isDateK } from '../util.js';
 import { modal, closeModal, toast, ask } from '../ui.js';
 import * as yr from './year.js';
@@ -33,7 +36,7 @@ export function head() {
 
 // ---------- 見出し（行事・祝日・締切） ----------
 // all: その日に当たる期間の予定をすべて出す（1日ずつの画面）。false なら、期間の予定はその週の最初の日とはじまりの日にだけ出す
-// noDue: 締切の数を出さない（朝礼・終礼の予定では、やることを並べるので）
+// noDue: 締切と、自習課題がまだの数を出さない（朝礼・終礼の予定では、そのまま並べるので）
 export function tags(k, all, noDue = false) {
   const out = [];
   const hol = C.holidayName(k);
@@ -46,6 +49,8 @@ export function tags(k, all, noDue = false) {
   }
   const n = noDue ? 0 : P.dueOn(k).length;
   if (n) out.push(`<span class="wt due">締切 ${n}</span>`);
+  const sn = noDue || k < todayK() ? 0 : AW.leftOn(k).length;
+  if (sn) out.push(`<span class="wt due">課題まだ ${sn}</span>`);
   return out.join('');
 }
 function dayHead(k, cls = '') {
@@ -54,20 +59,21 @@ function dayHead(k, cls = '') {
 }
 
 // ---------- 1件 ----------
+const planName = (r) => (r.away ? AW.why(r) : r.t);
 // showWhen: 限の行の中では限を書かない（表の行でわかる）。時刻の予定と、朝・放課後・土日では書く
 function chip(k, it, showWhen) {
   // 表では、時刻ははじめだけ（名前が切れないように）。終日の行では書かない
-  const w = it.row === 'all' ? (showWhen ? '終日' : '') : it.s ? it.s : showWhen || typeof it.row !== 'number' ? it.when : '';
+  const w = it.row === 'all' ? (showWhen ? '終日' : '') : it.r?.ps ? it.when : it.s ? it.s : showWhen || typeof it.row !== 'number' ? it.when : '';
   const when = w ? `<small>${esc(w)}</small>` : '';
   if (it.type === 'lesson') {
-    return `<button class="wi ${it.cancel ? 'cx' : ''}" style="--col:${col(it.L)}" data-act="w-ls" data-v="${k}|${it.p}|${esc(it.L.id)}">${when}${esc(it.L.label)} ${esc(it.L.subject)}${it.cancel ? '<i>休講</i>' : it.add ? '<i>追加</i>' : ''}</button>`;
+    return `<button class="wi ${it.cancel ? 'cx' : ''}" style="--col:${col(it.L)}" data-act="w-ls" data-v="${k}|${it.p}|${esc(it.L.id)}">${when}${av.badge(it.self)}${esc(it.L.label)} ${esc(it.L.subject)}${it.cancel ? '<i>休講</i>' : it.add ? '<i>追加</i>' : ''}</button>`;
   }
-  return `<button class="wi pl" data-act="w-pl" data-v="${k}|${esc(it.r.id)}">${when}${esc(it.r.t)}${it.r.rep === 'w' ? '<i>毎週</i>' : ''}</button>`;
+  return `<button class="wi pl ${it.r.away ? 'aw' : ''}" data-act="w-pl" data-v="${k}|${esc(it.r.id)}">${when}${esc(planName(it.r))}${it.r.rep === 'w' ? '<i>毎週</i>' : ''}</button>`;
 }
 function row(k, it) {
-  const text = it.type === 'lesson' ? `${esc(it.L.label)} ${esc(it.L.subject)}${it.cancel ? '（休講）' : it.add ? '（追加）' : ''}` : `${esc(it.r.t)}${it.r.rep === 'w' ? ' <i>毎週</i>' : ''}`;
+  const text = it.type === 'lesson' ? `${esc(it.L.label)} ${esc(it.L.subject)}${it.cancel ? '（休講）' : it.add ? '（追加）' : ''}${av.badge(it.self, true)}` : `${esc(planName(it.r))}${it.r.rep === 'w' ? ' <i>毎週</i>' : ''}`;
   const act = it.type === 'lesson' ? `data-act="w-ls" data-v="${k}|${it.p}|${esc(it.L.id)}"` : `data-act="w-pl" data-v="${k}|${esc(it.r.id)}"`;
-  return `<button class="wrow ${it.type === 'plan' ? 'pl' : ''} ${it.cancel ? 'cx' : ''}" ${act} ${it.type === 'lesson' ? `style="--col:${col(it.L)}"` : ''}><span class="tm">${esc(it.when)}</span><span class="tx">${text}</span></button>`;
+  return `<button class="wrow ${it.type === 'plan' ? 'pl' : ''} ${it.r?.away ? 'aw' : ''} ${it.cancel ? 'cx' : ''}" ${act} ${it.type === 'lesson' ? `style="--col:${col(it.L)}"` : ''}><span class="tm">${esc(it.when)}</span><span class="tx">${text}</span></button>`;
 }
 
 // ---------- 画面 ----------
@@ -114,22 +120,23 @@ function dueTag(t) {
 function todoCard() {
   const open = P.openTodos();
   const done = P.doneTodos();
+  const pend = AW.pending(todayK(), M.yearEnd());
   const over = open.filter((t) => t.due && t.due < todayK()).length;
   const rowsOpen = open.map((t) => `<div class="wtd"><button class="wck" data-act="w-tdone" data-v="${esc(t.id)}" aria-label="「${esc(t.t)}」を完了にする"></button><button class="wtx" data-act="w-tedit" data-v="${esc(t.id)}"><span>${esc(t.t)}</span>${dueTag(t)}</button></div>`).join('');
   const rowsDone = ui.done ? done.map((t) => `<div class="wtd dn"><button class="wck on" data-act="w-tundo" data-v="${esc(t.id)}" aria-label="「${esc(t.t)}」を未完了に戻す"></button><button class="wtx" data-act="w-tedit" data-v="${esc(t.id)}"><span>${esc(t.t)}</span><small>${md(K(new Date(t.done)))}に完了</small></button></div>`).join('') : '';
   return `<section class="card wtodo"><h3>やること<span class="muted">${open.length}件${over ? `（期限切れ ${over}）` : ''}</span><button class="btn sm" data-act="w-tnew" style="margin-left:auto">＋やること</button></h3>
-    <div class="body">${rowsOpen || '<p class="muted" style="margin:4px 0;font-size:14px">やることはありません</p>'}
+    <div class="body">${pend.length ? `<p class="sub">自習課題の準備（出張・年休）</p>${av.pendRows(pend)}${rowsOpen ? '<p class="sub">やること</p>' : ''}` : ''}${rowsOpen || (pend.length ? '' : '<p class="muted" style="margin:4px 0;font-size:14px">やることはありません</p>')}
       ${done.length ? `<button class="linkb" data-act="w-tshow" style="margin-top:6px">完了したもの（2週間）${done.length}件を${ui.done ? '隠す' : '見る'}</button>${rowsDone}` : ''}</div></section>`;
 }
 
 // ---------- 予定を足す・直す ----------
 function formOf(r, k, rowKey) {
   if (r) {
-    return { id: r.id, t: r.t || '', date: r.rep === 'w' ? r.from : r.date, at: r.p ? 'p' : P.isTime(r.s) ? 'time' : 'all', p: r.p || 1, s: r.s || '', e: r.e || '',
+    return { id: r.id, t: r.t || '', away: r.away || '', date: r.rep === 'w' ? r.from : r.date, at: r.p || r.ps?.length ? 'p' : P.isTime(r.s) ? 'time' : 'all', p: r.p || r.ps?.[0] || 1, ps: [...(r.ps || (r.p ? [r.p] : []))], s: r.s || '', e: r.e || '',
       rep: r.rep === 'w', to: r.to || '', off: !!r.off, skip: [...(r.skip || [])] };
   }
-  const f = { id: null, t: '', date: k, at: 'all', p: 1, s: '', e: '', rep: false, to: '', off: false, skip: [] };
-  if (typeof rowKey === 'number') { f.at = 'p'; f.p = rowKey; }
+  const f = { id: null, t: '', away: '', date: k, at: 'all', p: 1, ps: [], s: '', e: '', rep: false, to: '', off: false, skip: [] };
+  if (typeof rowKey === 'number') { f.at = 'p'; f.p = rowKey; f.ps = [rowKey]; }
   else if (rowKey === 'am') f.at = 'time';
   else if (rowKey === 'pm') {
     f.at = 'time';
@@ -153,11 +160,12 @@ function openForm() {
   const f = ui.f;
   const wd = isDateK(f.date) ? WD[D(f.date).getDay()] : '';
   modal(f.id ? '予定を直す' : '予定を足す', `<div class="form">
-    <input class="inp" id="w-t" placeholder="内容（例 学年会・部活・面談）" value="${esc(f.t)}">
-    <div class="chips"><span class="lb">${f.rep ? 'はじめの日' : '日付'}</span><input class="inp" type="date" id="w-d" value="${esc(f.date)}" style="flex:0 1 11em"></div>
-    <div class="chips"><span class="lb">いつ</span><button class="chip ${f.at === 'all' ? 'on' : ''}" data-act="w-fat" data-v="all">終日</button><button class="chip ${f.at === 'time' ? 'on' : ''}" data-act="w-fat" data-v="time">時刻</button>${[1, 2, 3, 4, 5, 6, 7].map((p) => `<button class="chip pn ${f.at === 'p' && f.p === p ? 'on' : ''}" data-act="w-fp" data-v="${p}">${p}限</button>`).join('')}</div>
-    ${f.at === 'time' ? `<div class="chips"><span class="lb">時刻</span><input class="inp" type="time" id="w-s" value="${esc(f.s)}" style="flex:0 1 8em"><span>〜</span><input class="inp" type="time" id="w-e" value="${esc(f.e)}" style="flex:0 1 8em"><span class="muted" style="font-size:13px">おわりは空でもよい</span></div>` : ''}
-    <div class="chips"><span class="lb">くり返し</span><button class="chip ${f.rep ? '' : 'on'}" data-act="w-frep" data-v="0">1回だけ</button><button class="chip ${f.rep ? 'on' : ''}" data-act="w-frep" data-v="1">毎週${wd ? `（${wd}曜）` : ''}</button></div>
+    <div class="chips"><span class="lb">種類</span>${['', ...AW.KINDS].map((x) => `<button class="chip ${f.away === x ? 'on' : ''}" data-act="w-fk" data-v="${x}" aria-pressed="${f.away === x}">${x === '不在' ? 'ほかの不在' : x || 'ふつうの予定'}</button>`).join('')}</div>
+    <input class="inp" id="w-t" placeholder="${f.away ? '内容（例 研究会・引率。空でもよい）' : '内容（例 学年会・部活・面談）'}" value="${esc(f.t)}">
+    <div class="chips"><span class="lb">${f.rep ? 'はじめの日' : '日付'}</span><input class="inp" type="date" id="w-d" value="${esc(f.date)}" style="flex:0 1 11em">${f.away ? `<span>〜</span><input class="inp" type="date" id="w-to" value="${esc(f.to)}" style="flex:0 1 11em" aria-label="最後の日"><span class="muted" style="font-size:13px">1日だけなら空</span>` : ''}</div>
+    <div class="chips"><span class="lb">${f.away ? 'いない時間' : 'いつ'}</span><button class="chip ${f.at === 'all' ? 'on' : ''}" data-act="w-fat" data-v="all">${f.away ? '1日' : '終日'}</button><button class="chip ${f.at === 'time' ? 'on' : ''}" data-act="w-fat" data-v="time">時刻</button>${[1, 2, 3, 4, 5, 6, 7].map((p) => `<button class="chip pn ${f.at === 'p' && (f.away ? f.ps.includes(p) : f.p === p) ? 'on' : ''}" data-act="w-fp" data-v="${p}">${p}限</button>`).join('')}</div>
+    ${f.at === 'time' ? `<div class="chips"><span class="lb">時刻</span><input class="inp" type="time" id="w-s" value="${esc(f.s)}" style="flex:0 1 8em"><span>〜</span><input class="inp" type="time" id="w-e" value="${esc(f.e)}" style="flex:0 1 8em"><span class="muted" style="font-size:13px">${f.away ? '学校を出る時刻〜戻る時刻（戻らなければ空）' : 'おわりは空でもよい'}</span></div>` : ''}
+    ${f.away ? '<p class="muted" style="margin:0;font-size:13px">この時間の授業は自習になります。足したあとに、授業の一覧で課題の準備・休講・別の時間への移動を決められます。</p>' : `<div class="chips"><span class="lb">くり返し</span><button class="chip ${f.rep ? '' : 'on'}" data-act="w-frep" data-v="0">1回だけ</button><button class="chip ${f.rep ? 'on' : ''}" data-act="w-frep" data-v="1">毎週${wd ? `（${wd}曜）` : ''}</button></div>`}
     ${f.rep ? `<div class="chips"><span class="lb">いつまで</span><input class="inp" type="date" id="w-to" value="${esc(f.to)}" style="flex:0 1 11em"><span class="muted" style="font-size:13px">空なら年度末まで</span></div>
       <div class="chips"><button class="chip ${f.off ? 'on' : ''}" data-act="w-foff">休みの日にも出す</button><span class="muted" style="font-size:13px">ふつうは、どの学年も登校しない日には出しません</span></div>
       ${f.skip.length ? `<div class="chips"><span class="lb">出さない日</span>${f.skip.map((k) => `<button class="chip" data-act="w-funskip" data-v="${k}" aria-label="${md(k)}を出す日に戻す">${md(k)} ×</button>`).join('')}</div>` : ''}` : ''}
@@ -166,13 +174,23 @@ function openForm() {
 async function save() {
   readForm();
   const f = ui.f;
-  if (!f.t) { toast('内容を入れてください'); return false; }
+  if (!f.t && !f.away) { toast('内容を入れてください'); return false; }
   if (!isDateK(f.date)) { toast('日付を入れてください'); return false; }
   if (f.date < M.yearStart() || f.date > M.yearEnd()) { toast('この年度（4月〜3月）の日付にしてください'); return false; }
   if (f.at === 'time' && !P.isTime(f.s)) { toast('はじめの時刻を入れてください'); return false; }
   if (f.at === 'time' && P.isTime(f.e) && f.e <= f.s) { toast('おわりの時刻は、はじめより後にしてください'); return false; }
-  const r = { id: f.id || P.newId(), t: f.t };
-  if (f.at === 'p') r.p = f.p;
+  const r = { id: f.id || P.newId(), t: f.t || f.away };
+  if (f.away) {
+    r.away = f.away;
+    if (isDateK(f.to) && f.to !== f.date) {
+      if (f.to < f.date) { toast('最後の日は、はじめの日より後にしてください'); return false; }
+      if (f.to > M.yearEnd()) { toast('この年度（4月〜3月）の日付にしてください'); return false; }
+      if (f.at !== 'all') { toast('2日以上のときは「1日」だけ選べます。時間が違う日は、分けて入れてください', 4500); return false; }
+      r.to = f.to;
+    }
+  }
+  if (f.at === 'p' && f.away) r.ps = [...f.ps].sort((a, b) => a - b);
+  else if (f.at === 'p') r.p = f.p;
   else if (f.at === 'time') { r.s = f.s; if (P.isTime(f.e)) r.e = f.e; }
   if (f.rep) {
     if (isDateK(f.to) && f.to < f.date) { toast('「いつまで」は、はじめの日より後にしてください'); return false; }
@@ -184,7 +202,7 @@ async function save() {
   } else r.date = f.date;
   await P.savePlan(r);
   toast(f.id ? '直しました' : '足しました');
-  return true;
+  return r;
 }
 
 // 毎週の予定をタップしたとき: この日だけ出さない／直す
@@ -242,7 +260,9 @@ export async function onClick(act, b) {
       const [k, id] = v.split('|');
       const r = P.plan(id);
       if (!r) return false;
-      if (r.rep === 'w') openOcc(k, r); else { ui.f = formOf(r); openForm(); }
+      const ad = r.away ? AW.daysOf(r).filter((x) => AW.lessonsOn(x).length) : [];
+      if (ad.length) av.openDays(ad);   // いない予定: その時間の授業の一覧（予定を直すのも、そこから）
+      else if (r.rep === 'w') openOcc(k, r); else { ui.f = formOf(r); openForm(); }
       return false;
     }
     case 'w-pedit': { const r = P.plan(v); if (r) { ui.f = formOf(r); openForm(); } return false; }
@@ -252,15 +272,38 @@ export async function onClick(act, b) {
       closeModal(); toast(`${md(k)}だけ出さないようにしました（「毎週の予定を直す」から戻せます）`); return true;
     }
     case 'w-fat': readForm(); ui.f.at = v; openForm(); return false;
-    case 'w-fp': readForm(); ui.f.at = 'p'; ui.f.p = Number(v); openForm(); return false;
+    case 'w-fk': {
+      readForm();
+      const f = ui.f;
+      if (f.away && !v) { f.p = f.ps[0] || 1; f.to = ''; }
+      if (!f.away && v) { f.ps = f.at === 'p' ? [f.p] : []; f.to = ''; f.rep = false; }
+      f.away = v; openForm(); return false;
+    }
+    case 'w-fp': {
+      readForm();
+      const f = ui.f;
+      const p = Number(v);
+      if (f.away) {
+        f.ps = f.at !== 'p' ? [p] : f.ps.includes(p) ? f.ps.filter((x) => x !== p) : [...f.ps, p];   // いない限は、いくつでも選べる
+        f.at = f.ps.length ? 'p' : 'all';
+      } else { f.at = 'p'; f.p = p; }
+      openForm(); return false;
+    }
     case 'w-frep': readForm(); ui.f.rep = v === '1'; openForm(); return false;
     case 'w-foff': readForm(); ui.f.off = !ui.f.off; openForm(); return false;
     case 'w-funskip': readForm(); ui.f.skip = ui.f.skip.filter((k) => k !== v); openForm(); return false;
-    case 'w-save': if (await save()) { closeModal(); return true; } return false;
+    case 'w-save': {
+      const r = await save();
+      if (!r) return false;
+      const ad = r.away ? AW.daysOf(r).filter((k) => AW.lessonsOn(k).length) : [];
+      if (ad.length) av.openDays(ad);   // なくなる授業を、その場で知らせる
+      else { closeModal(); if (r.away) toast('入れました。この時間に授業はありません'); }
+      return true;
+    }
     case 'w-del': {
       const f = ui.f;
       if (!f?.id) return false;
-      const msg = f.rep ? `毎週の予定「${f.t}」を消します。これまでの日も含めて、すべての日から消えます（やめるだけなら「いつまで」に日付を入れてください）。` : `「${f.t}」（${md(f.date)}）を消します。`;
+      const msg = f.rep ? `毎週の予定「${f.t}」を消します。これまでの日も含めて、すべての日から消えます（やめるだけなら「いつまで」に日付を入れてください）。` : `「${f.t || f.away}」（${md(f.date)}）を消します。${f.away ? '自習にしていた授業は、ふつうの授業に戻ります（休講にした・移した授業はそのまま）。' : ''}`;
       if (!(await ask('予定を消す', msg, '消す', true))) { openForm(); return false; }
       await P.removePlan(f.id);
       toast('消しました'); return true;

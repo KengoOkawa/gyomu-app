@@ -6,6 +6,8 @@ import * as lock from './lock.js';
 import { todayK, addDays } from './util.js';
 import * as C from './calendar.js';
 import * as S from './syllabus.js';
+import * as LR from './lessonrec.js';
+import * as AW from './away.js';
 
 export const DEMO_PIN = '1234';
 
@@ -323,11 +325,22 @@ async function seedPlans(Y) {
     { id: 'p-d4', t: '教科会', rep: 'w', w: 3, from, s: '15:45' },
     { id: 'p-d5', t: '朝の打ち合わせ', rep: 'w', w: 1, from, s: '08:15' },
     { id: 'p-d6', t: '保護者面談', date: addDays(mon, 1), s: '15:30', e: '16:00' },
-    { id: 'p-d7', t: '研修会（出張）', date: addDays(mon, 3) },
+    { id: 'p-d7', t: '研修会', away: '出張', date: addDays(mon, 3) },
     { id: 'p-d8', t: '授業見学', date: addDays(mon, 2), p: 4 },
     { id: 'p-d9', t: '実験の準備', date: addDays(mon, 4), p: 6 },
     { id: 'p-d10', t: '模試の監督', date: addDays(mon, 5), s: '09:00', e: '12:00' },
   ]);
+  // 出張・年休の例: あさってから先で、授業が2つ以上ある最初の日に出張、その次に授業のある日の午後に年休
+  let k = addDays(t, 1);
+  const find = (n) => { for (let i = 0; i < 60; i++) { k = addDays(k, 1); if (LR.held(k).length >= n) return k; } return null; };
+  const d1 = find(2);
+  if (d1) {
+    await store.put(M.F.plans(), { id: 'p-d11', t: '研究会', away: '出張', date: d1 });
+    const x = LR.held(d1)[0];
+    await AW.save(d1, x.p, x.L.id, (r) => { r.task = '問題集 p.24〜27。プリントは監督の先生の机'; r.ready = true; });
+    const d2 = find(1);
+    if (d2) await store.put(M.F.plans(), { id: 'p-d12', t: '年休', away: '年休', date: d2, s: '13:00' });
+  }
   const now = Date.now();
   await store.putMany(M.COMMON.todos, [
     { id: 't-d1', t: '研修のレポートを出す', due: addDays(t, -2), at: now - 9e8 },

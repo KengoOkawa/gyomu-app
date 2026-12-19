@@ -9,6 +9,7 @@ import * as grid from './grid.js';
 import { $, esc, md, todayK, addDays } from '../util.js';
 import * as C from '../calendar.js';
 import * as S from '../syllabus.js';
+import * as AW from '../away.js';
 import { modal, closeModal, toast } from '../ui.js';
 
 const SCOL = { ab: 'var(--danger)', la: 'var(--warn)', sus: 'var(--sus)', off: 'var(--off)' };
@@ -72,7 +73,7 @@ function tabs(c) {
   const t = C.periodTimes(c.d);
   const changed = c.all.some((x) => x.cancel || x.add);
   const cut = c.all.some((x) => x.cut);
-  return `<div class="ltabs">${c.list.map((x) => `<button class="ltab ${c.x && x === c.x ? 'on' : ''}" style="--lc:${col(x.L)}" data-act="l-tab" data-v="${x.p}|${esc(x.L.id)}"><b>${x.p}限${t[x.p] ? ' ' + esc(t[x.p].s) : ''}${x.add ? '・追加' : ''}</b>${esc(lname(x.L))}</button>`).join('')}
+  return `<div class="ltabs">${c.list.map((x) => `<button class="ltab ${c.x && x === c.x ? 'on' : ''}" style="--lc:${col(x.L)}" data-act="l-tab" data-v="${x.p}|${esc(x.L.id)}"><b>${x.p}限${t[x.p] ? ' ' + esc(t[x.p].s) : ''}${x.add ? '・追加' : ''}${AW.selfAt(c.d, x.p, x.L.id) ? '・自習' : ''}</b>${esc(lname(x.L))}</button>`).join('')}
     <button class="ltab chg ${changed || cut ? 'warn' : ''}" data-act="l-chg"><b>${changed ? '変更あり' : cut ? '行事あり' : '時間割'}</b>この日の授業</button></div>`;
 }
 
@@ -131,6 +132,8 @@ function contentCard(c) {
   const { T, pl, e } = progOf(c);
   let sub = '';
   let main = '';
+  const self = AW.selfAt(c.d, c.p, c.L.id);   // 出張・年休の時間
+  const away = AW.awayAt(c.d, c.p);
   if (c.L.nosyl) main = '';
   else if (!T) main = '<p class="lline muted">この日はターム（シラバスの区切り）の外です。タームの期間は「設定」で決めます。</p>';
   else if (!pl.list.length) main = `<p class="lline muted">「${esc(pl.syl)}」の${esc(T.name)}のシラバスはまだありません。</p>`;
@@ -147,12 +150,16 @@ function contentCard(c) {
       + (e.post ? `<p class="lline carry">延期: ${e.post === 'shift' ? '次回以降を1回ずつ後ろへ' : '次回にまとめてやる'}</p>` : '')
       + (e.set ? `<p class="lline muted">この時間から第${e.set}回として数えています</p>` : '');
   }
-  if (c.L.nosyl && !n && !pv) main = '<p class="lline muted">この授業はシラバスを使いません。メモは下の「メモ」から書けます。</p>';
+  if (self) {
+    sub = '自習';
+    main = `<p class="lline ${self.left ? 'warn' : 'muted'}">自習（${esc(self.why)}）${self.left ? '・課題の準備がまだです' : self.ready ? '・課題の準備はできています' : ''}</p>${self.task ? `<p class="lmemo">${esc(self.task)}</p>` : ''}`
+      + (self.adv ? main : c.L.nosyl || !pl?.list.length ? '' : '<p class="lline muted">シラバスの回は、次の授業に回ります</p>');
+  } else if (c.L.nosyl && !n && !pv) main = '<p class="lline muted">この授業はシラバスを使いません。メモは下の「メモ」から書けます。</p>';
   return `<div class="card c-memo"><h3>${c.L.nosyl ? '授業メモ' : '授業内容'}${sub ? `<span class="muted">${sub}</span>` : ''}</h3>
   <div class="body">${main}
     ${n ? `<p class="sub">この時間のメモ</p><p class="lmemo">${esc(n.text)}</p>` : ''}
     ${pv ? `<p class="sub">前回のメモ ${md(pv.date)} ${pv.p}限</p><p class="lmemo pv">${esc(pv.text)}</p>` : ''}</div>
-  <div class="acts3 a4"><button class="btn" data-act="l-post" ${!c.L.nosyl && e && pl.list.length ? '' : 'disabled'}>次回に延期</button><button class="btn" data-act="l-memo">${n ? 'メモを直す' : 'メモ'}</button><button class="btn" data-act="l-prog-open">進度</button><button class="btn" data-act="l-past">過去の記録</button></div></div>`;
+  <div class="acts3 a4">${away ? `<button class="btn ${self?.left ? 'warnb' : ''}" data-act="aw-one" data-v="${c.d}|${c.p}|${esc(c.L.id)}">自習課題</button>` : ''}${self && !self.adv ? '' : `<button class="btn" data-act="l-post" ${!c.L.nosyl && e && pl.list.length ? '' : 'disabled'}>次回に延期</button>`}<button class="btn" data-act="l-memo">${n ? 'メモを直す' : 'メモ'}</button><button class="btn" data-act="l-prog-open">進度</button><button class="btn" data-act="l-past">過去の記録</button></div></div>`;
 }
 
 function pickCard(c, done) {
@@ -244,13 +251,16 @@ function openProg() {
   const ex = S.examOf(L, T);
   const others = S.usersOf(pl.syl).filter((x) => x.id !== L.id);
   const d = day();
-  const rows = pl.out.map((o) => {
+  // 自習で回を使わない授業も、日付順に並べる（タップで課題を決める）
+  const all = [...pl.out, ...pl.selfs.map((o) => ({ ...o, skip: true }))].sort((a, b) => a.k.localeCompare(b.k) || a.p - b.p);
+  const rows = all.map((o) => {
+    if (o.skip) return `<tr class="pr ${o.k < d ? 'past' : ''} ${o.k === d ? 'now' : ''}" data-act="aw-one" data-v="${o.k}|${o.p}|${esc(L.id)}"><td style="white-space:nowrap">${md(o.k)}<br><span class="muted">${o.p}限${o.add ? '・追加' : ''}</span></td><td><span class="carry">自習（${esc(o.self.why)}）</span>${o.self.task ? `<br>${esc(o.self.task)}` : ''}${o.self.left ? '<br><span class="qz">課題まだ</span>' : ''}</td></tr>`;
     const q = pl.list.length ? S.quizOf(pl.list, o) : '';
     return `<tr class="pr ${o.k < d ? 'past' : ''} ${o.k === d ? 'now' : ''}" data-act="l-row" data-v="${o.k}|${o.p}"><td style="white-space:nowrap">${md(o.k)}<br><span class="muted">${o.p}限${o.add ? '・追加' : ''}</span></td>
-      <td>${pl.list.length ? o.parts.map((pt) => `${pt.carry ? '<span class="carry">前回の残り: </span>' : ''}第${pt.i + 1}回 ${esc(S.partText(pl.list, pt.i))}${pt.again ? '<span class="carry">（続き）</span>' : ''}`).join('<br>') : '<span class="muted">—</span>'}${q ? `<br><span class="qz">${esc(S.quizLabel(q))}</span>` : ''}${o.post ? `<br><span class="carry sm">延期: ${o.post === 'shift' ? '後ろにずらした' : '次回にまとめた'}</span>` : ''}${o.set ? `<br><span class="muted sm">ここから第${o.set}回として数える</span>` : ''}</td></tr>`;
+      <td>${pl.list.length ? o.parts.map((pt) => `${pt.carry ? '<span class="carry">前回の残り: </span>' : ''}第${pt.i + 1}回 ${esc(S.partText(pl.list, pt.i))}${pt.again ? '<span class="carry">（続き）</span>' : ''}`).join('<br>') : '<span class="muted">—</span>'}${q ? `<br><span class="qz">${esc(S.quizLabel(q))}</span>` : ''}${o.post ? `<br><span class="carry sm">延期: ${o.post === 'shift' ? '後ろにずらした' : '次回にまとめた'}</span>` : ''}${o.self ? `<br><span class="carry sm">自習（${esc(o.self.why)}）でこの回をやる</span>` : ''}${o.set ? `<br><span class="muted sm">ここから第${o.set}回として数える</span>` : ''}</td></tr>`;
   }).join('');
   modal(`進度 ${lname(L)}`, `${lchips}${tchips}
-    <p class="kv" style="margin:0">シラバス「${esc(pl.syl)}」${esc(T.name)} 全<b>${pl.list.length}</b>回／この授業 <b>${pl.out.length}</b>回（${md(T.from)}〜${md(T.to)}${ex.from ? `。${esc(ex.name)} ${md(ex.from)}〜` : ''}）</p>
+    <p class="kv" style="margin:0">シラバス「${esc(pl.syl)}」${esc(T.name)} 全<b>${pl.list.length}</b>回／この授業 <b>${pl.out.length}</b>回${pl.selfs.length ? `・自習 ${pl.selfs.length}回` : ''}（${md(T.from)}〜${md(T.to)}${ex.from ? `。${esc(ex.name)} ${md(ex.from)}〜` : ''}）</p>
     ${pl.list.length ? shortLine(pl) || '<p class="lline muted">ちょうど収まります</p>' : '<p class="lline muted">このタームのシラバスはまだありません。下の「シラバスを書く」から書けます（ふだんはアビーが入れます）。</p>'}
     ${others.length ? `<p class="muted" style="margin:0;font-size:13px">同じシラバスを使う授業: ${others.map((x) => esc(lname(x))).join('・')}（シラバスを直すと、こちらも変わります。延期と回はこの授業だけ）</p>` : ''}
     <div class="tbl"><table class="prog"><thead><tr><th>日付</th><th>内容（タップで 延期・回を合わせる）</th></tr></thead><tbody>${rows || '<tr><td colspan="2" class="muted">このタームの授業はありません</td></tr>'}</tbody></table></div>`,
@@ -311,7 +321,8 @@ function openPast(c) {
     const of = (...ms) => recs.filter((r) => ms.includes(r.m)).map((r) => esc(nm(r.key) + (r.md ? `（${r.md}）` : ''))).join('、') || '<span class="muted">—</span>';
     const n = R.note(k, p, L.id);
     const ct = cm.get(`${k}|${p}`);
-    const ctx2 = ct ? ct.e.parts.map((pt) => `${pt.carry ? '前回の残り: ' : ''}第${pt.i + 1}回 ${S.partText(ct.list, pt.i)}${pt.again ? '（続き）' : ''}`).join('／') + (ct.e.post ? `（延期: ${ct.e.post === 'shift' ? '後ろにずらした' : '次回にまとめた'}）` : '') : '';
+    const sf = AW.selfAt(k, p, L.id);
+    const ctx2 = sf && !sf.adv ? `自習（${sf.why}）${sf.task ? `: ${sf.task}` : ''}` : ct ? ct.e.parts.map((pt) => `${pt.carry ? '前回の残り: ' : ''}第${pt.i + 1}回 ${S.partText(ct.list, pt.i)}${pt.again ? '（続き）' : ''}`).join('／') + (ct.e.post ? `（延期: ${ct.e.post === 'shift' ? '後ろにずらした' : '次回にまとめた'}）` : '') : '';
     const pk = R.sessionPicks(k, p, L.id).map((x) => esc(nm(x.key))).join('、');
     return `<tr><td style="white-space:nowrap">${md(k)}<br><span class="muted">${p}限</span></td><td style="font-size:13px">${ctx2 ? `<span>${esc(ctx2)}</span>` : ''}${ctx2 && n ? '<br>' : ''}${n ? `<span class="lmemo">${esc(n.text)}</span>` : ''}${!ctx2 && !n ? '<span class="muted">—</span>' : ''}</td><td style="font-size:13px">${of('欠課')}</td><td style="font-size:13px">${of('遅刻')}</td><td style="font-size:13px">${of('公欠', '出停')}</td><td style="font-size:13px">${pk || '<span class="muted">—</span>'}</td></tr>`;
   }).join('');
@@ -328,7 +339,7 @@ function openChange() {
   const lsel = $('#l-addL')?.value;
   modal(`${md(d)} の授業`, `<p class="muted" style="margin:0;font-size:13px">時間割の変更（休講・別の時間への移動など）を、この日だけ反映します。休講にした時間は、欠課時数に数えません。</p>
     <div class="sub">時間割どおりの授業</div>
-    ${base.map((x) => x.cut ? `<div class="chrow cx"><span>${x.p}限 ${esc(lname(x.L))}（${esc(x.cut)}）</span><span class="muted" style="font-size:13px">年間スケジュール</span></div>` : `<div class="chrow ${x.cancel ? 'cx' : ''}"><span>${x.p}限 ${esc(lname(x.L))}${x.cancel ? '（休講）' : ''}</span><button class="btn sm" data-act="l-cx" data-v="${x.p}|${esc(x.L.id)}">${x.cancel ? '休講を取り消す' : '休講にする'}</button></div>`).join('') || `<p class="muted" style="margin:0;font-size:14px">なし${(() => { const i = C.dayFor(d, null); return i.school ? '' : `（${esc(i.off || '登校日ではありません')}）`; })()}</p>`}
+    ${base.map((x) => x.cut ? `<div class="chrow cx"><span>${x.p}限 ${esc(lname(x.L))}（${esc(x.cut)}）</span><span class="muted" style="font-size:13px">年間スケジュール</span></div>` : `<div class="chrow ${x.cancel ? 'cx' : ''}"><span>${x.p}限 ${esc(lname(x.L))}${x.cancel ? (x.cancel.to ? `（${md(x.cancel.to.split('|')[0])} ${x.cancel.to.split('|')[1]}限へ移した）` : '（休講）') : ''}</span><button class="btn sm" data-act="l-cx" data-v="${x.p}|${esc(x.L.id)}">${x.cancel ? (x.cancel.to ? 'もとに戻す' : '休講を取り消す') : '休講にする'}</button></div>`).join('') || `<p class="muted" style="margin:0;font-size:14px">なし${(() => { const i = C.dayFor(d, null); return i.school ? '' : `（${esc(i.off || '登校日ではありません')}）`; })()}</p>`}
     ${added.length ? `<div class="sub">足した授業</div>${added.map((x) => `<div class="chrow"><span>${x.p}限 ${esc(lname(x.L))}</span><button class="btn sm" data-act="l-adx" data-v="${x.p}|${esc(x.L.id)}">消す</button></div>`).join('')}` : ''}
     <div class="sub">授業を足す（移動してきた授業・補講など）</div>
     <div class="chips"><select class="inp" id="l-addL" style="flex:1 1 12em">${M.lessons().map((L) => `<option value="${esc(L.id)}" ${lsel === L.id ? 'selected' : ''}>${esc(lname(L))}</option>`).join('')}</select></div>

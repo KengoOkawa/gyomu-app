@@ -2,12 +2,14 @@
 // シラバス = 学年×コース×科目ごとの、ターム（5区分）別の「1回目・2回目…」の内容。担当授業は L.syl でシラバスを指す
 //   （無ければ「高1 化学基礎」のように学年と科目で決まる。同じシラバスを複数の担当授業が使える）。
 // 進度 = 担当授業の、そのタームの授業（時間割どおり − 休講・行事 ＋ 追加）を日付順に並べ、シラバスの1回目から当てはめる。
+// 出張・年休で自習になる授業（away.js）は、シラバスの回を使わない（「自習でこの回をやる」にしたものだけ使う）。
 // シラバスを使わない担当授業（LHR など）は L.nosyl: true。
 // 授業1回ごとの記録（lsplan）: post 延期（shift 後ろにずらす／merge まとめてやる）、n その時間を第n回にする（回を合わせる）。
 
 import * as store from './store.js';
 import * as M from './model.js';
 import * as C from './calendar.js';
+import * as AW from './away.js';
 import { D, addDays } from './util.js';
 
 export const TERM_IDS = ['t1', 't2', 't3', 't4', 't5'];
@@ -80,7 +82,8 @@ export function occurrences(L, from, to) {
 // 進度: そのタームの授業に、シラバスの回を当てはめる
 //   延期「後ろにずらす」→ 次の授業も同じ回（前回の続き）。「まとめてやる」→ 次の授業に「前回の残り」と次の回を並べる（回は1つ進む）
 //   「第n回にする」→ その授業から第n回として数え直す
-//   over: {k, p, post} 延期を選んだときにどうなるかを見るため、1回分だけ差し替える
+//   over: {k, p, post} 延期を選んだときにどうなるかを見るため、1回分だけ差し替える。{k, p, adv} なら、自習の時間も回を使うものとして見る
+//   out: シラバスの回を当てはめた授業　selfs: 自習で回を使わない授業 [{k, p, self}]
 export function plan(L, T, over = null) {
   const syl = sylId(L);
   const list = items(syl, T.id);
@@ -90,32 +93,37 @@ export function plan(L, T, over = null) {
   let carry = null;
   let again = false;
   const out = [];
+  const selfs = [];
+  const aw = AW.awayPlans();
   for (const o of occ) {
     let r = recs.get(`${o.k}|${o.p}`) || null;
-    if (over && over.k === o.k && over.p === o.p) r = { ...(r || {}), post: over.post };
+    const ov = over && over.k === o.k && over.p === o.p ? over : null;
+    if (ov && 'post' in ov) r = { ...(r || {}), post: ov.post };
     if (r?.n) { i = r.n - 1; carry = null; again = false; }
+    const self = aw.length ? AW.selfAt(o.k, o.p, L.id, aw) : null;
+    if (self && !self.adv && !ov?.adv) { selfs.push({ ...o, self }); continue; }
     const parts = [];
     if (carry !== null) parts.push({ i: carry, carry: true });
     parts.push({ i, again });
     carry = null;
     again = false;
-    out.push({ ...o, parts, n: i + 1, post: r?.post || null, set: r?.n || null });
+    out.push({ ...o, parts, n: i + 1, post: r?.post || null, set: r?.n || null, self });
     if (r?.post === 'shift') again = true;
     else if (r?.post === 'merge') { carry = i; i++; }
     else i++;
   }
-  return { syl, list, out, short: list.length - i, T };
+  return { syl, list, out, selfs, short: list.length - i, T };
 }
 export const partText = (list, i) => (i < list.length ? list[i].t : '予備（シラバスの外）');
 export const quizLabel = (q) => (/^小テスト/.test(q) ? q : `小テスト ${q}`);
 export const quizOf = (list, e) => e.parts.filter((x) => !x.carry && !x.again).map((x) => list[x.i]?.q).find(Boolean) || '';
 
-// その日その時間の内容（朝礼・終礼の予定に出す短い形）。シラバスが無い・タームの外なら null
-export function contentAt(L, k, p) {
+// その日その時間の内容（朝礼・終礼の予定に出す短い形）。シラバスが無い・タームの外・自習で回を使わないなら null
+export function contentAt(L, k, p, over = null) {
   if (!L || L.nosyl) return null;
   const T = termOf(k);
   if (!T) return null;
-  const pl = plan(L, T);
+  const pl = plan(L, T, over);
   if (!pl.list.length) return null;
   const e = pl.out.find((o) => o.k === k && o.p === p);
   if (!e) return null;
@@ -123,6 +131,9 @@ export function contentAt(L, k, p) {
   const q = quizOf(pl.list, e);
   return { text, quiz: q ? quizLabel(q) : '' };
 }
+
+// 自習にしなければ、その時間にやる回
+export const peek = (L, k, p) => contentAt(L, k, p, { k, p, adv: true })?.text || '';
 
 // そのタームの考査（担当授業の学年に当たる、ターム内の最初の考査）
 export function examOf(L, T) {

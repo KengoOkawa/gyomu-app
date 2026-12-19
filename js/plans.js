@@ -2,6 +2,7 @@
 // 予定 <年度>/plans の1件
 //   1回だけ: { id, t: 内容, date }
 //   毎週:   { id, t, rep: 'w', w: 曜日（0＝日 … 6＝土）, from, to?, off?: 1（休みの日も出す）, skip?: [出さない日] }
+//   出張・年休など: 1回だけの予定に away（'出張' | '年休' | '不在'）と、to（2日以上のとき）・ps（いない限の並び）。中身と自習の扱いは away.js
 //   いつ: p（1〜7限）か、s（はじめ 'HH:MM'）と e（おわり。無くてもよい）。どちらも無ければ「終日」
 //   「休み」＝どの学年も登校しない日（土日・祝日・長期休業など）。毎週の予定は、休みの日には出さない（off で出す）
 // やること common/todos の1件: { id, t, due?: 期限の日付, done?: 完了にした時刻(ms), at: 作った時刻(ms) }
@@ -12,14 +13,14 @@ import * as store from './store.js';
 import * as M from './model.js';
 import * as C from './calendar.js';
 import * as R from './lessonrec.js';
-import { D, todayK, uid, addDays } from './util.js';
+import * as AW from './away.js';
+import { D, todayK, uid, addDays, toMin, isTime } from './util.js';
 
 export const LAST_P = 7;   // 「◯限」で出すのはここまで
 export const ROWS = ['am', 1, 2, 3, 4, 5, 6, 7, 'pm'];
 export const ROW_LABEL = { am: '朝', pm: '放課後', all: '終日' };
 
-const toMin = (s) => { const [h, m] = String(s || '').split(':').map(Number); return Number.isFinite(h) ? h * 60 + (m || 0) : null; };
-export const isTime = (s) => /^\d{1,2}:\d{2}$/.test(s || '');
+export { isTime };
 
 // 学年（組の設定から。無ければ 1〜3）
 const grades = () => { const g = [...new Set(M.classes().map((c) => c.grade).filter(Boolean))].sort((a, b) => a - b); return g.length ? g : [1, 2, 3]; };
@@ -37,7 +38,7 @@ export function plansOn(k) {
       if (r.w !== w || !r.from || k < r.from || (r.to && k > r.to) || (r.skip || []).includes(k)) continue;
       if (!r.off) { if (school === null) school = anySchool(k); if (!school) continue; }
       out.push(r);
-    } else if (r.date === k) out.push(r);
+    } else if (r.date === k || (r.away && r.to && r.date <= k && k <= r.to)) out.push(r);
   }
   return out;
 }
@@ -67,18 +68,20 @@ function rowOfTime(s, times) {
 }
 
 // その日の並び（授業＋予定）。授業は行事で潰れたものを除き、休講は印を付けて残す
+// 授業の self: 出張・年休で自習になるもの（away.js）
 // 1件: { type: 'lesson'|'plan', row: 'all'|'am'|1〜7|'pm', min: 並べる順, when: 表示する時（1限・16:30〜18:00・終日）, … }
 export function itemsOn(k) {
   const times = C.periodTimes(k);
   const items = [];
-  for (const x of R.dayLessons(k)) if (!x.cut) items.push({ type: 'lesson', L: x.L, p: x.p, cancel: !!x.cancel, add: !!x.add });
-  for (const r of plansOn(k)) items.push({ type: 'plan', r, p: r.p, s: r.s, e: r.e });
+  const aw = AW.awayPlans();
+  for (const x of R.dayLessons(k)) if (!x.cut) items.push({ type: 'lesson', L: x.L, p: x.p, cancel: !!x.cancel, add: !!x.add, self: x.cancel || !aw.length ? null : AW.selfAt(k, x.p, x.L.id, aw) });
+  for (const r of plansOn(k)) items.push({ type: 'plan', r, p: r.ps?.[0] || r.p, s: r.s, e: r.e });
   for (const it of items) {
     if (it.p) {
       const tm = times[it.p];
       it.row = it.p <= LAST_P ? it.p : 'pm';
       it.min = tm ? toMin(tm.s) : 8 * 60 + it.p * 55;
-      it.when = it.p <= LAST_P ? `${it.p}限` : tm ? tm.s : `${it.p}限`;
+      it.when = it.r?.ps ? AW.psText(it.r.ps) : it.p <= LAST_P ? `${it.p}限` : tm ? tm.s : `${it.p}限`;
     } else if (isTime(it.s)) {
       it.row = rowOfTime(it.s, times);
       it.min = toMin(it.s);
@@ -91,15 +94,23 @@ export function itemsOn(k) {
 }
 
 // 「明日の準備」に出す日: 次の登校日（どれかの学年）まで。その間の休みの日は、予定か締切がある日だけ。7日先まで見る
+// 次の登校日に1日いない（出張・年休）なら、その次の登校日まで出す（いない日に準備はできないので）
 export function nextDays(d) {
   const out = [];
   for (let i = 1; i <= 7; i++) {
     const k = addDays(d, i);
     const school = anySchool(k);
     if (school || itemsOn(k).length || dueOn(k).length) out.push({ k, school });
-    if (school) break;
+    if (school && !AW.awayAllDay(k)) break;
   }
   return out;
+}
+
+// 朝礼・終礼で知らせる、自習課題の準備がまだの日: 登校日で10日先まで（長い休みの前に、休み明けの出張も知らせるため）
+export function awaySoon(n = 10) {
+  let k = todayK();
+  for (let i = 0, c = 0; i < 90 && c < n; i++) { k = addDays(k, 1); if (anySchool(k)) c++; }
+  return AW.pending(todayK(), k);
 }
 
 // ---------- やること ----------

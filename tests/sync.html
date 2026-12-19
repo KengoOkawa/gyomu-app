@@ -89,6 +89,7 @@ let r = await run();
 check('1 はじめての同期で送る', r.mode === 'ok' && Object.keys(readJson('2026/classes.json').records).length === 5 && !!findPath('ROOT', ['common', 'lock.json']), JSON.stringify(r));
 check('1 送り終えたら未送信なし', !store.fileNames().some(store.isDirty));
 check('1 スケジュール帳の予定・やることも送る', Object.keys(readJson('2026/plans.json').records).length >= 5 && Object.keys(readJson('common/todos.json').records).length >= 4);
+check('1 自習課題の記録も送る', Object.keys(readJson('2026/selfstudy.json').records).length >= 1);
 
 // 2. ほかの端末だけが変えた → 読み込むだけ
 let c = readJson('2026/classes.json');
@@ -140,6 +141,7 @@ rawPut('inbox/001_test.json', JSON.stringify({ format: 1, title: 'テストの�
   { file: '2026/syllabus', put: [{ id: '高1 化学基礎|t5', syl: '高1 化学基礎', term: 't5', items: [{ t: '酸と塩基' }, { t: 'pH', q: '小テスト1' }] }] },
   { file: '2026/lsplan', put: [{ id: '2027-01-13|3|L1', date: '2027-01-13', p: 3, L: 'L1', post: 'shift' }] },
   { file: '2026/plans', put: [{ id: 'p-x', t: '架空', date: '2027-01-13' }] },
+  { file: '2026/selfstudy', put: [{ id: '2027-01-13|3|L1', date: '2027-01-13', p: 3, L: 'L1', task: '架空' }] },
   { file: 'common/todos', put: [{ id: 't-x', t: '架空' }] },
 ], passcodeReset: true }));
 rawPut('inbox/002_bad.json', '{ broken');
@@ -151,7 +153,7 @@ check('6 イニシャルには書かせない', M.initial('H1-1-1') === iniBefor
 check('6 時間割の変更は取り込める・授業の出欠には書かせない', store.get('2026/ttchanges', '2027-01-13|3|L1|cancel')?.kind === 'cancel' && !store.get('2026/lsatt-2027-01', 'x'));
 check('6 年間スケジュール・担任の組の時間割と変更も取り込める', store.get('2026/cal', 'c1')?.cut === true && !!store.get('2026/hrtt', 'H1-1|2026-04-01') && store.get('2026/hrttchg', '2027-01-12|H1-1|1')?.to === '自習' && !!readJson('2026/cal.json').records.c1);
 check('6 シラバスは取り込める・延期の記録には書かせない', store.get('2026/syllabus', '高1 化学基礎|t5')?.items?.[1]?.q === '小テスト1' && !store.get('2026/lsplan', '2027-01-13|3|L1'));
-check('6 スケジュール帳の予定・やることには書かせない', !store.get('2026/plans', 'p-x') && !store.get('common/todos', 't-x'));
+check('6 スケジュール帳の予定・やること・自習課題には書かせない', !store.get('2026/plans', 'p-x') && !store.get('2026/selfstudy', '2027-01-13|3|L1') && !store.get('common/todos', 't-x'));
 check('6 パスコードの再設定', !store.get(M.COMMON.lock, 'pin'));
 check('6 取り込んだファイルは移す', kids(ib.id).length === 0 && kids(findPath('ROOT', ['inbox-done']).id).length === 2);
 check('6 壊れたファイルは記録に残す', log.some((l) => l.error));

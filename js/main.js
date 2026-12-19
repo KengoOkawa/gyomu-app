@@ -15,10 +15,11 @@ import * as hr from './views/homeroom.js';
 import * as ls from './views/lesson.js';
 import * as yr from './views/year.js';
 import * as wk from './views/week.js';
+import * as aw from './views/away.js';
 import { $, $$, md, todayK, fiscalYear, hm } from './util.js';
 import { toast, closeModal, ask } from './ui.js';
 
-export const VERSION = '0.7.0（2026-12-19）';
+export const VERSION = '0.8.0（2026-12-19）';
 const DEMO = new URLSearchParams(location.search).has('demo');
 const P = DEMO ? 'g7d.' : 'g7.';
 
@@ -153,8 +154,9 @@ async function onClick(ev) {
       ui.view = 'yr'; ui.ysub = 'week'; sessionStorage.setItem(P + 'view', 'yr'); sessionStorage.setItem(P + 'ysub', 'week'); hr.closePanel(); ls.closePanel(); render();
       return;
     }
-    // 予定・やることの操作（スケジュール帳と、朝礼・終礼の予定）
-    if ((ui.view === 'yr' || ui.view === 'hr') && act.startsWith('w-')) { if (await wk.onClick(act, b)) render(); return; }
+    // 出張・年休の日の授業、予定・やることの操作（スケジュール帳・朝礼と終礼の予定・授業の画面から）
+    if (act.startsWith('aw-')) { if (await aw.onClick(act, b)) render(); return; }
+    if (act.startsWith('w-')) { if (await wk.onClick(act, b)) render(); return; }
     if (ui.view === 'yr') { if (await yr.onClick(act, b, render)) render(); return; }
     if (ui.view === 'set') { if (await settings.onClick(act, b)) render(); return; }
     if (ui.view === 'hr') { if (await hr.onClick(act, b)) render(); return; }
@@ -168,6 +170,7 @@ async function onClick(ev) {
 }
 
 async function onChange(ev) {
+  if (String(ev.target.id).startsWith('aw-')) { aw.onChange(ev.target); return; }
   if (ui.view === 'hr' || ui.view === 'ls') { try { if (await (ui.view === 'hr' ? hr : ls).onChange(ev.target)) render(); } catch (e) { console.error(e); toast(`保存できませんでした: ${e.message}`); } return; }
   const v = ui.view === 'roster' ? (ui.sub === 'seats' ? seats : roster) : null;
   try { if (v && (await v.onChange(ev.target, render))) render(); } catch (e) { console.error(e); toast(`保存できませんでした: ${e.message}`); }

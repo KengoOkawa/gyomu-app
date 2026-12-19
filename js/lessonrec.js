@@ -45,12 +45,23 @@ export const held = (day) => dayLessons(day).filter((x) => !x.cancel && !x.cut);
 export async function setCancel(day, p, L, on) {
   const id = `${day}|${p}|${L}|cancel`;
   if (on) await store.put(M.F.ttchanges(), { id, date: day, p, L, kind: 'cancel' });
-  else await store.remove(M.F.ttchanges(), id);
+  else {
+    // 別の時間に移した授業なら、移した先に足したものも消す
+    const to = store.get(M.F.ttchanges(), id)?.to;
+    if (to) { const add = store.get(M.F.ttchanges(), `${to}|${L}|add`); if (add) await store.remove(M.F.ttchanges(), add.id); }
+    await store.remove(M.F.ttchanges(), id);
+  }
 }
 export async function addLesson(day, p, L) {
   await store.put(M.F.ttchanges(), { id: `${day}|${p}|${L}|add`, date: day, p, L, kind: 'add' });
 }
 export const removeAdded = (c) => store.remove(M.F.ttchanges(), c.id);
+// 授業 x（dayLessons の1件＋日付 k）を、別の日・限に移す = もとを休講（to: '移した先の日付|限'）＋移した先に追加
+export async function moveLesson(x, day, p) {
+  if (x.add) await removeAdded(x.add);
+  else await store.put(M.F.ttchanges(), { id: `${x.k}|${x.p}|${x.L.id}|cancel`, date: x.k, p: x.p, L: x.L.id, kind: 'cancel', to: `${day}|${p}` });
+  await addLesson(day, p, x.L.id);
+}
 
 // ---------- 出欠 ----------
 const aid = (day, p, L, key) => `${day}|${p}|${L}|${key}`;
