@@ -353,3 +353,22 @@ nav.tabs button.on { color: var(--accent); font-weight: 700; border-top-color: v
 .page > .alert { flex: none; font-size: 14px; padding: 8px 12px; }
 @media (max-width: 600px) { .yd .yr { flex-direction: column; align-items: flex-end; gap: 2px; } }
 @media (max-width: 600px) { nav.tabs button { font-size: 13px; letter-spacing: -.02em; } }
+/* 授業内容・延期・進度（v0.5） */
+.lt { margin: 2px 0; font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+.lt .ln { font: 400 12px var(--font-body); color: var(--muted); margin-right: 6px; }
+.lline { margin: 3px 0; font-size: 14px; overflow-wrap: anywhere; }
+.lline.carry, .carry { color: var(--warn); }
+.lline.warn { color: var(--danger); font-weight: 700; }
+.lline.qz, .qz { color: var(--accent); font-weight: 700; }
+.sm { font-size: 12px; }
+.acts3.a4 { gap: 5px; padding: 7px 8px; }
+.acts3.a4 .btn { padding: 0 6px; font-size: 14px; min-height: 40px; }
+.opt { display: grid; gap: 2px; text-align: left; border: 1px solid var(--line-strong); border-radius: 10px; padding: 10px 12px; background: var(--surface); font-size: 14px; }
+.opt b { font-size: 15px; }
+.opt span { color: var(--muted); }
+.opt span.ng { color: var(--danger); font-weight: 700; }
+.opt.on { border-color: var(--accent); background: var(--accent-soft); }
+table.prog tr.pr { cursor: pointer; }
+table.prog tr.past td { color: var(--muted); }
+table.prog tr.now td { background: var(--accent-soft); }
+table.prog td { font-size: 14px; }

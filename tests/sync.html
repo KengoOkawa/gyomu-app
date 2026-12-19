@@ -136,6 +136,8 @@ rawPut('inbox/001_test.json', JSON.stringify({ format: 1, title: 'テストの�
   { file: '2026/cal', put: [{ id: 'c1', from: '2027-01-08', name: '始業式', kind: 'event', cut: true }] },
   { file: '2026/hrtt', put: [{ id: 'H1-1|2026-04-01', cls: 'H1-1', from: '2026-04-01', days: { 1: ['国語'] } }] },
   { file: '2026/hrttchg', put: [{ id: '2027-01-12|H1-1|1', date: '2027-01-12', cls: 'H1-1', p: 1, to: '自習', t: '自習' }] },
+  { file: '2026/syllabus', put: [{ id: '高1 化学基礎|t5', syl: '高1 化学基礎', term: 't5', items: [{ t: '酸と塩基' }, { t: 'pH', q: '小テスト1' }] }] },
+  { file: '2026/lsplan', put: [{ id: '2027-01-13|3|L1', date: '2027-01-13', p: 3, L: 'L1', post: 'shift' }] },
 ], passcodeReset: true }));
 rawPut('inbox/002_bad.json', '{ broken');
 const iniBefore = M.initial('H1-1-1');
@@ -145,6 +147,7 @@ check('6 変更を取り込んでOneDriveへ', !!M.cls('H1-9') && M.cls('H1-9').
 check('6 イニシャルには書かせない', M.initial('H1-1-1') === iniBefore && log.some((l) => l.lines.some((x) => x.includes('取り込めない場所'))));
 check('6 時間割の変更は取り込める・授業の出欠には書かせない', store.get('2026/ttchanges', '2027-01-13|3|L1|cancel')?.kind === 'cancel' && !store.get('2026/lsatt-2027-01', 'x'));
 check('6 年間スケジュール・担任の組の時間割と変更も取り込める', store.get('2026/cal', 'c1')?.cut === true && !!store.get('2026/hrtt', 'H1-1|2026-04-01') && store.get('2026/hrttchg', '2027-01-12|H1-1|1')?.to === '自習' && !!readJson('2026/cal.json').records.c1);
+check('6 シラバスは取り込める・延期の記録には書かせない', store.get('2026/syllabus', '高1 化学基礎|t5')?.items?.[1]?.q === '小テスト1' && !store.get('2026/lsplan', '2027-01-13|3|L1'));
 check('6 パスコードの再設定', !store.get(M.COMMON.lock, 'pin'));
 check('6 取り込んだファイルは移す', kids(ib.id).length === 0 && kids(findPath('ROOT', ['inbox-done']).id).length === 2);
 check('6 壊れたファイルは記録に残す', log.some((l) => l.error));

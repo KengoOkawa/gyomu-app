@@ -17,7 +17,7 @@ import * as yr from './views/year.js';
 import { $, $$, md, todayK, fiscalYear, hm } from './util.js';
 import { toast, closeModal, ask } from './ui.js';
 
-export const VERSION = '0.4.0（2026-12-19）';
+export const VERSION = '0.5.0（2026-12-19）';
 const DEMO = new URLSearchParams(location.search).has('demo');
 const P = DEMO ? 'g7d.' : 'g7.';
 
@@ -140,6 +140,7 @@ async function onClick(ev) {
       return;
     }
     if (ui.view === 'yr') { if (await yr.onClick(act, b, render)) render(); return; }
+    if (ui.view === 'set') { if (await settings.onClick(act, b)) render(); return; }
     if (ui.view === 'hr') { if (await hr.onClick(act, b)) render(); return; }
     if (ui.view === 'ls') { if (await ls.onClick(act, b)) render(); return; }
     const v = ui.view === 'roster' ? (ui.sub === 'seats' ? seats : roster) : null;

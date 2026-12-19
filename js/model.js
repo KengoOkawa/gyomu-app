@@ -9,7 +9,7 @@ export const setYear = (y) => { Y = y; };
 
 // OneDrive のアプリ専用フォルダの中のファイル（.json を付けて置く）
 export const F = {
-  year: () => `${Y}/year`,          // 時程・ターム・出欠記録上の学期
+  year: () => `${Y}/year`,          // 時程・ターム（シラバスの区切り）・出欠記録上の学期
   classes: () => `${Y}/classes`,    // 組（人数・担任・A/B の分かれ目）
   moves: () => `${Y}/moves`,        // 在籍異動（転入・転出・休学・復学・退学）
   initials: () => `${Y}/initials`,  // イニシャル（アビーは読まない）
@@ -27,13 +27,15 @@ export const F = {
   cal: () => `${Y}/cal`,            // 年間スケジュール（休み・登校日・考査・行事・教員の予定・時程）
   hrtt: () => `${Y}/hrtt`,          // 担任の組の時間割（版つき）
   hrttchg: () => `${Y}/hrttchg`,    // 担任の組の時間割の変更
+  syllabus: () => `${Y}/syllabus`,  // シラバス（シラバス×ターム → 回ごとの内容・小テスト）
+  lsplan: () => `${Y}/lsplan`,      // 授業の延期・回の合わせ（授業1回ごと）
 };
 export const COMMON = { lock: 'common/lock', inboxlog: 'common/inboxlog' };
 // 同期するファイル。月ごとのファイルは、今月のぶんだけ挙げる（ほかの月は、OneDrive のフォルダの中身から見つける）
 export const fileList = () => {
   const ym = todayK().slice(0, 7);
   return [COMMON.lock, COMMON.inboxlog,
-    ...['year', 'classes', 'moves', 'initials', 'lessons', 'seats', 'hrperiods', 'hrdone', 'notes', 'items', 'lsnotes', 'ttchanges', 'cal', 'hrtt', 'hrttchg'].map((k) => F[k]()),
+    ...['year', 'classes', 'moves', 'initials', 'lessons', 'seats', 'hrperiods', 'hrdone', 'notes', 'items', 'lsnotes', 'ttchanges', 'cal', 'hrtt', 'hrttchg', 'syllabus', 'lsplan'].map((k) => F[k]()),
     F.hratt(ym), F.lsatt(ym), F.picks(ym)];
 };
 // 月ごとのファイルのうち、端末の中にあるもの（prefix は 'lsatt' など）

@@ -1,10 +1,12 @@
-// views/settings.js — 設定（OneDrive・アビーが変えた点・組・担当授業・時程・パスコード・この端末）
+// views/settings.js — 設定（OneDrive・アビーが変えた点・組・担当授業・ターム・時程・パスコード・この端末）
 
 import * as store from '../store.js';
 import * as M from '../model.js';
 import * as sync from '../sync.js';
 import * as inbox from '../inbox.js';
-import { esc, stamp, slotLabel, todayK } from '../util.js';
+import * as S from '../syllabus.js';
+import { $, esc, md, stamp, slotLabel, todayK } from '../util.js';
+import { modal, closeModal, toast } from '../ui.js';
 
 let env = { demo: false, version: '', persisted: null, signedIn: false };
 export function setEnv(e) { env = { ...env, ...e }; }
@@ -40,7 +42,11 @@ export function render(el) {
   </div></section>
 
   <section class="card"><h3>担当授業<span class="muted">今はアビーの受け取り箱から入れます</span></h3><div class="body">
-    ${ls.length ? `<table><thead><tr><th>授業</th><th>科目</th><th class="c">単位</th><th>曜日-限</th><th>対象</th><th class="c">人数</th></tr></thead><tbody>${ls.map((L) => `<tr><td>${esc(L.label)}</td><td>${esc(L.subject)}</td><td class="c">${L.units ?? ''}</td><td>${(L.slots || []).map(slotLabel).join('・')}</td><td>${esc(M.membersLabel(L))}</td><td class="c">${M.active(M.lessonStudents(L, todayK())).length}</td></tr>`).join('')}</tbody></table>` : '<p class="muted" style="margin:0">まだありません</p>'}
+    ${ls.length ? `<table><thead><tr><th>授業</th><th>科目</th><th class="c">単位</th><th>曜日-限</th><th>対象</th><th class="c">人数</th><th>シラバス</th></tr></thead><tbody>${ls.map((L) => `<tr><td>${esc(L.label)}</td><td>${esc(L.subject)}</td><td class="c">${L.units ?? ''}</td><td>${(L.slots || []).map(slotLabel).join('・')}</td><td>${esc(M.membersLabel(L))}</td><td class="c">${M.active(M.lessonStudents(L, todayK())).length}</td><td>${L.nosyl ? '<span class="muted">使わない</span>' : `${esc(S.sylId(L))}${S.sylTerms(S.sylId(L)).length ? '' : ' <span class="muted">（未）</span>'}`}</td></tr>`).join('')}</tbody></table>` : '<p class="muted" style="margin:0">まだありません</p>'}
+  </div></section>
+
+  <section class="card"><h3>ターム<span class="muted">シラバスの区切り（考査ごと）</span><button class="btn sm sp" data-act="g-terms">直す</button></h3><div class="body">
+    ${S.terms().length ? `<table><thead><tr><th>ターム</th><th>期間</th></tr></thead><tbody>${S.terms().map((t) => `<tr><td>${esc(t.name)}</td><td>${md(t.from)}〜${md(t.to)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted" style="margin:0">まだ決まっていません（授業内容を出すには、タームの期間が要ります）</p>'}
   </div></section>
 
   <section class="card"><h3>時程</h3><div class="body">
@@ -66,4 +72,30 @@ function periodsTable(kinds) {
   const cell = (k, p) => { const r = (k.rows || []).find((x) => x.p === p); return r ? `${esc(r.s)}〜${esc(r.e)}` : ''; };
   return `<div class="tbl"><table><thead><tr><th></th>${kinds.map((k) => `<th>${esc(k.name)}</th>`).join('')}</tr></thead>
     <tbody>${ps.map((p) => `<tr><td>${typeof p === 'number' ? p + '限' : esc(p)}</td>${kinds.map((k) => `<td class="n">${cell(k, p)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+
+// ---------- ターム ----------
+function openTerms() {
+  const cur = new Map(S.terms().map((t) => [t.id, t]));
+  modal('ターム（シラバスの区切り）', `<p class="muted" style="margin:0;font-size:14px">それぞれのタームの最初の日と、最後の日（考査の最終日）を入れます。授業はタームごとに、シラバスの1回目から数えます。</p>
+    ${S.TERM_IDS.map((id, i) => { const t = cur.get(id) || {}; return `<div class="sub">${esc(t.name || S.TERM_NAMES[i])}</div><div class="chips"><input type="date" class="inp" id="tf-${id}" value="${esc(t.from || '')}" aria-label="最初の日"><span>〜</span><input type="date" class="inp" id="tt-${id}" value="${esc(t.to || '')}" aria-label="最後の日"></div>`; }).join('')}`,
+  '<button class="btn pri" data-act="g-terms-save">保存する</button>');
+}
+
+export async function onClick(act) {
+  if (act === 'g-terms') { openTerms(); return false; }
+  if (act === 'g-terms-save') {
+    const cur = new Map(S.terms().map((t) => [t.id, t]));
+    const list = S.TERM_IDS.map((id, i) => ({ id, name: cur.get(id)?.name || S.TERM_NAMES[i], from: $(`#tf-${id}`)?.value || '', to: $(`#tt-${id}`)?.value || '' }));
+    const bad = list.find((t) => (t.from || t.to) && (!t.from || !t.to || t.from > t.to));
+    if (bad) { toast(`${bad.name}の期間を確かめてください`); return false; }
+    const ok = list.filter((t) => t.from && t.to);
+    const over = ok.find((t, i) => ok.slice(i + 1).some((u) => u.from <= t.to && t.from <= u.to));
+    if (over) { toast(`${over.name}の期間が、ほかのタームと重なっています`); return false; }
+    await S.setTerms(ok);
+    closeModal();
+    toast('タームの期間を保存しました');
+    return true;
+  }
+  return false;
 }

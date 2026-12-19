@@ -5,6 +5,7 @@ import * as M from './model.js';
 import * as lock from './lock.js';
 import { todayK, addDays } from './util.js';
 import * as C from './calendar.js';
+import * as S from './syllabus.js';
 
 export const DEMO_PIN = '1234';
 
@@ -34,7 +35,7 @@ export async function seed(Y) {
     { id: 'L2', label: '1-2', subject: '化学基礎', color: 'chem', units: 2, slots: [[2, 1], [4, 5]], members: [{ cls: 'H1-2' }], order: 2 },
     { id: 'L3', label: '2年合同', subject: '地学基礎', color: 'earth', units: 2, slots: [[1, 6], [5, 2]], members: [{ cls: 'H2-1', grp: 'A' }, { cls: 'H2-2', grp: 'A' }], order: 3 },
     { id: 'L4', label: '3-1選', subject: '物理基礎', color: 'phys', units: 2, slots: [[3, 1], [5, 4]], members: [{ cls: 'H3-1', nos: [4, 9, 17] }], order: 4 },
-    { id: 'L5', label: '1-1', subject: 'LHR', color: '', units: 1, slots: [[5, 6]], members: [{ cls: 'H1-1' }], order: 5 },
+    { id: 'L5', label: '1-1', subject: 'LHR', color: '', units: 1, slots: [[5, 6]], members: [{ cls: 'H1-1' }], order: 5, nosyl: true },
   ]);
   const rows = (start, len, brk) => {
     const out = [];
@@ -62,6 +63,7 @@ export async function seed(Y) {
   await seedCalendar(Y);
   await seedHomeroom(Y, R);
   await seedLessons(Y, R);
+  await seedSyllabus(Y);
   await lock.presetDemo(DEMO_PIN);
 }
 
@@ -224,6 +226,88 @@ async function seedLessons(Y, R) {
   }
   for (const [f, recs] of files) await store.putMany(f, recs);
   await store.putMany(`${Y}/lsnotes`, notes);
+}
+
+// ターム・シラバス・延期（架空。教科書によくある単元の並び）
+async function seedSyllabus(Y) {
+  const y1 = Y + 1;
+  await store.put(`${Y}/year`, {
+    id: 'terms',
+    terms: [
+      { id: 't1', name: '１学期中間', from: `${Y}-04-08`, to: `${Y}-05-22` },
+      { id: 't2', name: '１学期期末', from: `${Y}-05-25`, to: `${Y}-07-10` },
+      { id: 't3', name: '２学期中間', from: `${Y}-07-11`, to: `${Y}-10-09` },
+      { id: 't4', name: '２学期期末', from: `${Y}-10-10`, to: `${Y}-12-04` },
+      { id: 't5', name: '学年末', from: `${Y}-12-05`, to: `${y1}-02-26` },
+    ],
+  });
+  const L = (t) => S.fromLines(t.trim());
+  await store.putMany(`${Y}/syllabus`, [
+    { id: '高1 化学基礎|t4', syl: '高1 化学基礎', term: 't4', items: L(`
+物質量（mol）の考え方
+アボガドロ数と粒子の数
+モル質量
+気体の体積と物質量
+溶液の濃度｜小テスト3 物質量
+モル濃度の計算
+化学反応式の書き方
+化学反応式と量的関係
+量的関係の計算演習｜小テスト4 化学反応式
+２学期期末のまとめ`) },
+    { id: '高1 化学基礎|t5', syl: '高1 化学基礎', term: 't5', items: L(`
+酸と塩基の定義
+酸・塩基の強弱と電離度
+水素イオン濃度とpH
+pHの計算
+中和反応と塩
+中和滴定の計算｜小テスト5 中和の量的関係
+中和滴定の実験
+滴定曲線と指示薬
+酸化と還元の定義
+酸化数
+酸化剤と還元剤
+酸化還元反応の量的関係｜小テスト6 酸化数
+金属のイオン化傾向
+電池のしくみ
+電気分解の基礎
+学年末のまとめ`) },
+    { id: '高2 地学基礎|t5', syl: '高2 地学基礎', term: 't5', items: L(`
+大気の構造
+大気中の水蒸気と雲
+地球のエネルギー収支
+大気の大循環｜小テスト4 大気
+海水の構造と海流
+日本の天気（冬）
+日本の天気（夏・梅雨）
+気象災害
+宇宙のはじまり
+太陽のつくり｜小テスト5 天気
+恒星の一生
+太陽系の天体
+地球環境と人間`) },
+    { id: '高3 物理基礎|t5', syl: '高3 物理基礎', term: 't5', items: L(`
+力のつり合いの復習
+運動方程式の演習
+仕事とエネルギーの演習
+熱の演習｜小テスト 熱
+波の演習
+電気の演習
+共通テスト形式の問題
+卒業考査の範囲の確認
+まとめ`) },
+  ]);
+  // これまでの授業に、延期の例を置く（1-1 化学基礎は「後ろにずらす」、2年合同 地学基礎は「まとめてやる」）
+  const T = S.term('t5');
+  const y = addDays(todayK(), -1);
+  if (!T || y < T.from) return;
+  const plans = [];
+  const l1 = store.get(`${Y}/lessons`, 'L1');
+  const o1 = l1 && S.occurrences(l1, T.from, y);
+  if (o1 && o1.length >= 2) plans.push({ id: `${o1[1].k}|${o1[1].p}|L1`, date: o1[1].k, p: o1[1].p, L: 'L1', post: 'shift' });
+  const l3 = store.get(`${Y}/lessons`, 'L3');
+  const o3 = l3 && S.occurrences(l3, T.from, y);
+  if (o3 && o3.length) { const o = o3[o3.length - 1]; plans.push({ id: `${o.k}|${o.p}|L3`, date: o.k, p: o.p, L: 'L3', post: 'merge' }); }
+  await store.putMany(`${Y}/lsplan`, plans);
 }
 
 // 受け取り箱の試し（アビーが置くファイルと同じ形）
