@@ -18,9 +18,9 @@ import * as wk from './views/week.js';
 import * as aw from './views/away.js';
 import * as mt from './views/meetings.js';
 import { $, $$, md, todayK, fiscalYear, hm } from './util.js';
-import { toast, closeModal, ask } from './ui.js';
+import { toast, closeModal, ask, watchKeyboard } from './ui.js';
 
-export const VERSION = '0.9.0（2026-12-19）';
+export const VERSION = '0.9.1（2026-12-21）';
 const DEMO = new URLSearchParams(location.search).has('demo');
 const P = DEMO ? 'g7d.' : 'g7.';
 
@@ -240,6 +240,7 @@ async function boot() {
     else if (hr.closePanel() || ls.closePanel()) render();
   });
   window.addEventListener('resize', () => requestAnimationFrame(fit));
+  watchKeyboard();   // キーボードで「保存」が隠れないように
   store.onChange(() => { render(); if (!DEMO && store.fileNames().some(store.isDirty)) sync.soon(); });
   sync.onState(() => { renderPill(); if (ui.view === 'set') render(); lock.refresh(); });
   window.addEventListener('online', () => sync.request());

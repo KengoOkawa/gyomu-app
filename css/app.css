@@ -305,7 +305,8 @@ nav.tabs button.on { color: var(--accent); font-weight: 700; border-top-color: v
 /* ダイアログ */
 #modal { position: fixed; inset: 0; z-index: 40; display: none; background: var(--scrim); place-items: center; padding: 16px; }
 #modal.on { display: grid; }
-.dlg { background: var(--surface); border-radius: 14px; width: min(620px, 100%); max-height: min(88vh, 900px); display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+#modal.kb { padding: 8px; }   /* キーボードが出ているとき（ui.js の fitModal が見えている部分に合わせる） */
+.dlg { background: var(--surface); border-radius: 14px; width: min(620px, 100%); max-height: min(var(--mh, 88vh), 900px); display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
 .dlg > h2 { font-size: 18px; padding: 12px 16px; border-bottom: 1px solid var(--line); display: flex; gap: 8px; align-items: center; }
 .dlg > h2 .x { margin-left: auto; }
 .dlg .db { overflow: auto; padding: 12px 16px; display: grid; gap: 10px; align-content: start; }

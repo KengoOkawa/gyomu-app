@@ -27,6 +27,44 @@ export function closeModal() {
 }
 export const modalOpen = () => $('#modal').classList.contains('on');
 
+// キーボードが出たとき（iPad・スマホ）、ダイアログを「見えている部分」に収める。
+// iPad（Safari・ホーム画面版）や Android の Chrome では、キーボードが出ても画面の大きさは変わらず
+// 下が隠れるだけなので、何もしないとダイアログの下の「保存」がキーボードの裏に隠れる
+export function fitModal(vv = window.visualViewport) {
+  const m = $('#modal');
+  if (!vv || !m) return;
+  const full = document.documentElement.clientHeight;
+  const zoomed = vv.scale > 1.05;   // 指で拡大しているときは何もしない
+  const kb = !zoomed && full - vv.height > 60;
+  m.classList.toggle('kb', kb);
+  if (!kb) {
+    m.style.removeProperty('top');
+    m.style.removeProperty('height');
+    m.style.removeProperty('--mh');
+    if (!zoomed && window.scrollY) window.scrollTo(0, 0);   // キーボードが閉じたのに画面がずれたまま、を防ぐ
+    return;
+  }
+  m.style.top = `${Math.max(0, vv.offsetTop)}px`;
+  m.style.height = `${vv.height}px`;
+  m.style.setProperty('--mh', `${Math.max(140, vv.height - 16)}px`);
+  // 入力中の欄が、ダイアログの中で見えるように（ダイアログの中だけを動かす）
+  const a = document.activeElement;
+  const db = m.querySelector('.db');
+  if (a && db && db.contains(a)) {
+    const r = a.getBoundingClientRect();
+    const b = db.getBoundingClientRect();
+    if (r.bottom > b.bottom) db.scrollTop += r.bottom - b.bottom + 8;
+    else if (r.top < b.top) db.scrollTop -= b.top - r.top + 8;
+  }
+}
+export function watchKeyboard() {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  const f = () => fitModal(vv);
+  vv.addEventListener('resize', f);
+  vv.addEventListener('scroll', f);
+}
+
 // 確認を挟む（完了・削除など）
 export function ask(title, text, okLabel = 'OK', danger = false) {
   return new Promise((resolve) => {
