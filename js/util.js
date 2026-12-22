@@ -28,6 +28,11 @@ export const uid = () => {
 };
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// 端末に覚えておく表示の好み（一覧／座席など）。アプリを閉じても残る。ほかの端末には送らない。お試しモードは別に覚える
+const PREF = new URLSearchParams(location.search).has('demo') ? 'g7d.' : 'g7.';
+export const pref = (k, def) => { try { return localStorage.getItem(PREF + k) || def; } catch { return def; } };
+export const setPref = (k, v) => { try { localStorage.setItem(PREF + k, v); } catch { /* 保存できない環境 */ } };
+
 // 時刻 'HH:MM'
 export const toMin = (s) => { const [h, m] = String(s || '').split(':').map(Number); return Number.isFinite(h) ? h * 60 + (m || 0) : null; };
 export const fromMin = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;

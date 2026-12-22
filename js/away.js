@@ -26,7 +26,14 @@ export function daysOf(r) {
   return out;
 }
 // 「出張・研究会」のような短い書き方
-export const why = (r) => (!r.t || r.t === r.away ? r.away : r.t.includes(r.away) ? r.t : `${r.away}・${r.t}`);
+export const why = (r) => (!note(r) ? r.away : r.t.includes(r.away) ? r.t : `${r.away}・${r.t}`);
+// 休み（年休）か。出張・ほかの不在は休みとは限らないので、見た目を分ける
+export const isRest = (r) => r.away === '年休';
+const REST_WORD = '(?:年休|有休|有給|有給休暇|年次休暇|年次有給休暇)';
+// 種類の印（views/away.js の kind）のとなりに書く内容。種類と同じ言葉だけなら空
+export const note = (r) => (!r.t || r.t === r.away || (isRest(r) && new RegExp(`^${REST_WORD}$`).test(r.t)) ? '' : r.t);
+// ふつうの予定の内容が、年休のことらしいか（「有休」「有休（午後）」など。「有休の申請」は違う）
+export const looksRest = (t) => new RegExp(`^${REST_WORD}(?:$|[（(・、 　])`).test(t);
 export function psText(ps) {
   const a = [...ps].sort((x, y) => x - y);
   return a.length >= 3 && a.every((p, i) => i === 0 || p === a[i - 1] + 1) ? `${a[0]}〜${a[a.length - 1]}限` : `${a.join('・')}限`;
@@ -44,6 +51,9 @@ function covers(r, k, p) {
 // その限にいない理由の予定（いれば null）
 export const awayAt = (k, p, list) => awaysOn(k, list).find((r) => covers(r, k, p)) || null;
 export const awayAllDay = (k) => awaysOn(k).some(isAllDay);
+// 年休で休む時間か（スケジュール帳のマスの斜線）。row: 'all'・'am'・1〜7・'pm'
+export const restAt = (k, row, list) => awaysOn(k, list).some((r) => isRest(r) && (isAllDay(r) || (typeof row === 'number' ? covers(r, k, row) : row === 'pm' && isTime(r.s) && !isTime(r.e))));
+export const restAllDay = (k, list) => awaysOn(k, list).some((r) => isRest(r) && isAllDay(r));
 
 // ---------- 自習 ----------
 const sid = (k, p, L) => `${k}|${p}|${L}`;

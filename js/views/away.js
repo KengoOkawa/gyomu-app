@@ -19,6 +19,9 @@ const key = (x) => `${x.k}|${x.p}|${x.L.id}`;
 // ---------- ほかの画面に出す部品 ----------
 // 授業の名前に付ける印。long: 「課題まだ」まで書く（幅のあるところ）
 export const badge = (self, long = false) => (self ? `<em class="sfb ${self.left ? 'ng' : self.ready ? 'ok' : ''}">自習${self.ready ? '✓' : self.left && long ? '・課題まだ' : ''}</em>` : '');
+// いない予定の名前: 種類の印（年休は紫、出張・不在はオレンジ）＋内容。when は印と内容のあいだに入れる時刻
+export const kind = (r, when = '') => `<b class="awk ${AW.isRest(r) ? 'rest' : ''}">${esc(r.away)}</b>${when}${esc(AW.note(r))}`;
+export const cls = (r) => (r?.away ? (AW.isRest(r) ? 'aw rest' : 'aw') : '');
 // 課題の準備がまだの日（1日1行）
 export const pendRows = (list) => list.map(({ k, rs, left }) => `<button class="dl" data-act="aw-day" data-v="${k}"><span class="tm">${md(k)}</span><span class="tx" style="--col:var(--warn)">${esc(rs.map(AW.why).join('、'))}<em class="sfb ng">課題まだ ${left.length}</em><small>${left.map((x) => `${x.p}限 ${esc(lname(x.L))}`).join('・')}</small></span></button>`).join('');
 

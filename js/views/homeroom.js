@@ -7,7 +7,7 @@ import * as store from '../store.js';
 import * as M from '../model.js';
 import * as A from '../attendance.js';
 import * as grid from './grid.js';
-import { $, esc, md, todayK, addDays, hm, stamp, uid, isDateK } from '../util.js';
+import { $, esc, md, todayK, addDays, hm, stamp, uid, isDateK, pref, setPref } from '../util.js';
 import * as C from '../calendar.js';
 import * as TT from '../timetable.js';
 import * as P from '../plans.js';
@@ -21,7 +21,7 @@ import { modal, closeModal, toast, ask, modalOpen } from '../ui.js';
 
 const P7 = [1, 2, 3, 4, 5, 6, 7];
 const SCOL = { ab: 'var(--danger)', la: 'var(--warn)', el: 'var(--warn)', sus: 'var(--sus)', off: 'var(--off)', sp: 'var(--sp)', un: 'var(--un)' };
-const ui = { day: null, ses: null, mode: sessionStorage.getItem('g7.hrmode') || 'list', sel: null, cum: 'week', item: null, noteW: '朝', noteId: null, itemK: '回収', itemId: null };
+const ui = { day: null, ses: null, mode: pref('hrmode', 'list'), sel: null, cum: 'week', item: null, noteW: '朝', noteId: null, itemK: '回収', itemId: null };
 
 // ---------- 今見ている日と、朝礼か終礼か ----------
 export const day = () => ui.day || todayK();
@@ -158,7 +158,7 @@ function planRows(k, full) {
       return `<button class="dl" style="--col:${wk.col(it.L)}" data-act="w-ls" data-v="${k}|${it.p}|${esc(it.L.id)}"><span class="tm">${esc(it.when)}</span><span class="tx ${it.cancel ? 'cx' : ''}">${esc(it.L.label)} ${esc(it.L.subject)}${it.cancel ? '<i>休講</i>' : it.add ? '<i>追加</i>' : ''}${av.badge(it.self, true)}${ct?.quiz && !it.self ? `<em>${esc(ct.quiz)}</em>` : ''}${sm ? `<small>${esc(sm)}</small>` : ''}</span></button>`;
     }
     if (it.type === 'mt') return `<button class="dl pl" data-act="mt-go" data-v="${esc(it.x.id)}|${k}"><span class="tm">${esc(it.when)}</span><span class="tx">${esc(mt.itemName(it))}${mt.itemList(it)}</span></button>`;
-    return `<button class="dl pl ${it.r.away ? 'aw' : ''}" data-act="w-pl" data-v="${k}|${esc(it.r.id)}"><span class="tm">${esc(it.when)}</span><span class="tx">${esc(it.r.away ? AW.why(it.r) : it.r.t)}${it.r.rep === 'w' ? '<i>毎週</i>' : ''}</span></button>`;
+    return `<button class="dl pl ${av.cls(it.r)}" data-act="w-pl" data-v="${k}|${esc(it.r.id)}"><span class="tm">${esc(it.when)}</span><span class="tx">${it.r.away ? av.kind(it.r) : esc(it.r.t)}${it.r.rep === 'w' ? '<i>毎週</i>' : ''}</span></button>`;
   }).join('');
 }
 // やること（チェックで完了。確認を挟む）。k: その日（期限の書き方を決める）
@@ -355,7 +355,7 @@ export async function onClick(act, b) {
     }
     case 'h-today': ui.day = null; ui.sel = null; return true;
     case 'h-ses': ui.ses = { day: d, v }; return true;
-    case 'h-mode': ui.mode = v; sessionStorage.setItem('g7.hrmode', v); return true;
+    case 'h-mode': ui.mode = v; setPref('hrmode', v); return true;
     case 'h-stu': ui.sel = b.dataset.k; return true;
     case 'h-close': ui.sel = null; return true;
     case 'h-m': await A.set(key, d, (r) => { if (r.m !== v) { r.m = v; delete r.md; delete r.mt; delete r.mp; } }); return true;

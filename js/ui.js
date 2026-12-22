@@ -66,10 +66,10 @@ export function watchKeyboard() {
 }
 
 // 確認を挟む（完了・削除など）
-export function ask(title, text, okLabel = 'OK', danger = false) {
+export function ask(title, text, okLabel = 'OK', danger = false, noLabel = 'やめる') {
   return new Promise((resolve) => {
     modal(title, `<p style="margin:0">${esc(text)}</p>`,
-      `<button class="btn" data-act="ask-no">やめる</button><button class="btn ${danger ? 'danger' : 'pri'}" data-act="ask-yes">${esc(okLabel)}</button>`);
+      `<button class="btn" data-act="ask-no">${esc(noLabel)}</button><button class="btn ${danger ? 'danger' : 'pri'}" data-act="ask-yes">${esc(okLabel)}</button>`);
     const m = $('#modal');
     const onClick = (ev) => {
       const b = ev.target.closest('[data-act]');

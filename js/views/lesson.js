@@ -6,14 +6,14 @@ import * as M from '../model.js';
 import * as R from '../lessonrec.js';
 import * as A from '../attendance.js';
 import * as grid from './grid.js';
-import { $, esc, md, todayK, addDays } from '../util.js';
+import { $, esc, md, todayK, addDays, pref, setPref } from '../util.js';
 import * as C from '../calendar.js';
 import * as S from '../syllabus.js';
 import * as AW from '../away.js';
 import { modal, closeModal, toast } from '../ui.js';
 
 const SCOL = { ab: 'var(--danger)', la: 'var(--warn)', sus: 'var(--sus)', off: 'var(--off)' };
-const ui = { day: null, cur: null, mode: sessionStorage.getItem('g7.lsmode') || 'list', sel: null, flash: null, addP: null, prog: null, row: null };
+const ui = { day: null, cur: null, mode: pref('lsmode', 'list'), sel: null, flash: null, addP: null, prog: null, row: null };
 
 export const day = () => ui.day || todayK();
 export const setDay = (k) => { ui.day = k === todayK() ? null : k; ui.cur = null; ui.sel = null; };
@@ -364,7 +364,7 @@ export async function onClick(act, b) {
       ui.day = n === todayK() ? null : n; ui.sel = null; return true;
     }
     case 'l-today': ui.day = null; ui.sel = null; return true;
-    case 'l-mode': ui.mode = v; sessionStorage.setItem('g7.lsmode', v); return true;
+    case 'l-mode': ui.mode = v; setPref('lsmode', v); return true;
     case 'l-tab': ui.cur = { day: d, v }; ui.sel = null; return true;
     case 'l-stu': ui.sel = b.dataset.k; return true;
     case 'l-close': ui.sel = null; return true;
