@@ -373,10 +373,12 @@ async function seedMeetings() {
 export function sampleInbox(Y) {
   return {
     format: 1,
-    title: 'お試し: 担当授業を1つ足す',
+    title: 'お試し: 担当授業・予定・やることを1つずつ足す',
     note: '架空の変更です',
     changes: [
       { file: `${Y}/lessons`, put: [{ id: 'L6', label: '1-1', subject: '化学演習', color: 'chem', units: 1, slots: [[3, 5]], members: [{ cls: 'H1-1' }], order: 6 }] },
+      { file: `${Y}/plans`, put: [{ id: `p-abby-${Date.now()}`, t: '臨時の打ち合わせ', date: todayK(), s: '17:00', e: '17:30' }] },
+      { file: 'common/todos', put: [{ id: `t-abby-${Date.now()}`, t: '資料の確認', due: addDays(todayK(), 2) }] },
     ],
   };
 }

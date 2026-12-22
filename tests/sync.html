@@ -155,7 +155,7 @@ check('6 イニシャルには書かせない', M.initial('H1-1-1') === iniBefor
 check('6 時間割の変更は取り込める・授業の出欠には書かせない', store.get('2026/ttchanges', '2027-01-13|3|L1|cancel')?.kind === 'cancel' && !store.get('2026/lsatt-2027-01', 'x'));
 check('6 年間スケジュール・担任の組の時間割と変更も取り込める', store.get('2026/cal', 'c1')?.cut === true && !!store.get('2026/hrtt', 'H1-1|2026-04-01') && store.get('2026/hrttchg', '2027-01-12|H1-1|1')?.to === '自習' && !!readJson('2026/cal.json').records.c1);
 check('6 シラバスは取り込める・延期の記録には書かせない', store.get('2026/syllabus', '高1 化学基礎|t5')?.items?.[1]?.q === '小テスト1' && !store.get('2026/lsplan', '2027-01-13|3|L1'));
-check('6 スケジュール帳の予定・やること・自習課題・面談には書かせない', !store.get('2026/meetings', 'm-x') && !store.get('2026/plans', 'p-x') && !store.get('2026/selfstudy', '2027-01-13|3|L1') && !store.get('common/todos', 't-x'));
+check('6 スケジュール帳の予定・やることは足せる・自習課題と面談には書かせない', !store.get('2026/meetings', 'm-x') && store.get('2026/plans', 'p-x')?.t === '架空' && !!readJson('2026/plans.json').records['p-x'] && !store.get('2026/selfstudy', '2027-01-13|3|L1') && store.get('common/todos', 't-x')?.t === '架空');
 check('6 パスコードの再設定', !store.get(M.COMMON.lock, 'pin'));
 check('6 取り込んだファイルは移す', kids(ib.id).length === 0 && kids(findPath('ROOT', ['inbox-done']).id).length === 2);
 check('6 壊れたファイルは記録に残す', log.some((l) => l.error));
@@ -198,6 +198,25 @@ check('11 読めないときは取り込まずに残す', r.mode === 'offline' &
 window.fetch = f1;
 r = await run();
 check('11 次の同期で取り込む', !!M.cls('H1-6') && kids(ib.id).length === 0 && r.mode === 'ok', JSON.stringify(r));
+
+// 13. 予定・やること: 読んだあとで本人が直したもの・消したものは、アビーが上書きしない
+const PL = '2026/plans', TD = 'common/todos';
+const box = async (name, changes) => { rawPut('inbox/' + name, JSON.stringify({ format: 1, title: name, changes })); const x = await run(); return { x, lines: inbox.log().find((l) => l.file === name)?.lines || [] }; };
+await store.putMany(PL, ['a', 'b', 'c', 'd', 'e'].map((i) => ({ id: 'q-' + i, t: '会議' + i, date: '2027-01-15', s: '15:00' })));
+await store.putMany(TD, [{ id: 'q-t', t: '印刷', at: 5 }]);
+await run();
+const u = Object.fromEntries(['a', 'b', 'c', 'd', 'e'].map((i) => ['q-' + i, store.get(PL, 'q-' + i).u]));
+await store.patch(PL, 'q-b', { t: '本人が直した' });
+await store.remove(PL, 'q-c');
+let bx = await box('013_plans.json', [
+  { file: PL, base: { 'q-a': u['q-a'], 'q-b': u['q-b'], 'q-c': u['q-c'], 'q-d': u['q-d'] },
+    put: [{ id: 'q-a', t: '会議a', date: '2027-01-15', s: '16:00' }, { id: 'q-b', t: 'アビーが直した', date: '2027-01-15' }, { id: 'q-c', t: '復活', date: '2027-01-15' }, { id: 'q-e', t: 'baseなし', date: '2027-01-15' }], delete: ['q-d'] },
+  { file: TD, base: { 'q-t': store.get(TD, 'q-t').u }, put: [{ id: 'q-t', t: '印刷', due: '2027-01-14' }] }]);
+check('13 読んだままのものは直せる・消せる', store.get(PL, 'q-a')?.s === '16:00' && !store.get(PL, 'q-d') && store.get(TD, 'q-t')?.due === '2027-01-14' && store.get(TD, 'q-t').at === 5 && readJson('2026/plans.json').records['q-a'].s === '16:00', JSON.stringify(bx.lines));
+check('13 本人が直したもの・消したもの・base の無いものは変えない', store.get(PL, 'q-b').t === '本人が直した' && !store.get(PL, 'q-c') && store.get(PL, 'q-e').t === '会議e' && bx.lines.filter((l) => /変えませんでした/.test(l)).length === 3);
+bx = await box('014_bad.json', [{ file: PL, base: { 'q-b': 1 }, delete: ['q-b'], put: [
+  { id: 'z-1', t: '日付なし' }, { id: 'z-2', t: '無い日', date: '2027-02-30' }, { id: 'z-3', t: '年度の外', date: '2027-04-01' }, { id: 'z-4', t: '時刻', date: '2027-01-15', s: '25:00' }, { id: 'z-5', t: '曜日', rep: 'w', w: 1, from: '2027-01-15' }, { id: 'z-6', date: '2027-01-15' }, { id: 'z-7', t: '毎週', rep: 'w', w: 5, from: '2027-01-15', s: '9:00', e: '10:00' }] }, { file: TD, put: [{ id: 'z-8', t: '期限', due: '1/15' }] }]);
+check('13 形のおかしい予定・やることは入れない', [1, 2, 3, 4, 5, 6].every((i) => !store.get(PL, 'z-' + i)) && store.get(PL, 'z-7')?.s === '09:00' && !store.get(TD, 'z-8') && !!store.get(PL, 'q-b') && bx.lines.filter((l) => /入れませんでした/.test(l)).length === 7 && bx.x.mode === 'ok', JSON.stringify(bx.lines));
 
 // 12. 返事が来ない → 上限の時間で打ち切り、「同期中」のままにしない
 sync.configure({ timeout: 300 });

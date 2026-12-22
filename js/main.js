@@ -21,7 +21,7 @@ import { $, $$, md, todayK, fiscalYear, hm } from './util.js';
 import { toast, closeModal, ask, watchKeyboard } from './ui.js';
 import * as drag from './drag.js';
 
-export const VERSION = '0.9.8（2026-12-23）';
+export const VERSION = '0.9.9（2026-12-23）';
 const DEMO = new URLSearchParams(location.search).has('demo');
 const P = DEMO ? 'g7d.' : 'g7.';
 

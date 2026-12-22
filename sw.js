@@ -2,7 +2,7 @@
 // このアプリのファイルは「まずネットから最新を取り、取れなければ端末の控えを使う」。
 // Microsoft のサインインや OneDrive との通信には関わらない（同じサイトのファイルだけを扱う）。
 
-const CACHE = 'g7-app-18';
+const CACHE = 'g7-app-19';
 const CORE = [
   './', 'index.html', 'redirect.html', 'manifest.webmanifest', 'css/app.css',
   'js/main.js', 'js/util.js', 'js/db.js', 'js/store.js', 'js/model.js', 'js/ui.js', 'js/drag.js', 'js/lock.js',
