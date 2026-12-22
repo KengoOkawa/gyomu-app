@@ -1,12 +1,18 @@
 // views/seats.js — 座席の設定（10×10 のマス目から、生徒のいる席をタップして作る。教卓は画面の下）
+// 席を作るときは、ドラッグした範囲（始めた点と今の点を対角とする長方形）に触れるマスを、まとめて席にする・なくすこともできる。
 // 配置は対象（担任の組 or 担当授業）ごとに複数持てる。名前と「この日から」を付け、席替えは新しい配置を足す（古い配置は残る）。
 
 import * as store from '../store.js';
 import * as M from '../model.js';
-import { $, esc, md, todayK, uid, isDateK } from '../util.js';
+import { $, $$, esc, md, todayK, uid, isDateK } from '../util.js';
 import { toast, ask } from '../ui.js';
 
 const ui = { tgt: null, lay: null, mode: 'seat', sel: null };
+
+const HINT = 'タップで1つずつ、ドラッグでまとめて席にする（席から始めると、まとめてなくす）';
+// ドラッグ中のこと: { pid, lay: 配置の id, x, y: 始めた点, add: 席にするか（なくすか）, on: ドラッグになったか, set: 触れているマス }
+let drag = null;
+let eatUntil = 0;   // ドラッグのあとに続けて来るクリックを、タップとして数えないため
 
 // 教卓に近い列の前から（左の列の、下の行から上へ）
 const order = (cells) => Object.keys(cells).map(Number).sort((x, y) => (x % 10) - (y % 10) || Math.floor(y / 10) - Math.floor(x / 10));
@@ -39,10 +45,10 @@ export function render(el) {
       const on = i in L.cells;
       const s = on && L.cells[i] ? byKey.get(L.cells[i]) : null;
       const gone = s && s.st !== 'in';
-      grid += `<button class="cell ${on ? 'on' : ''} ${on && !s ? 'vac' : ''} ${gone ? 'gone' : ''} ${ui.sel === i ? 'sel' : ''}" data-act="s-cell" data-i="${i}" aria-label="${Math.floor(i / 10) + 1}行${(i % 10) + 1}列">${s ? `${T.mixed ? `<small>${esc(M.clsName(s.cls))}</small>` : ''}${s.no}<small>${esc(s.ini)}</small>` : on ? '空' : ''}</button>`;
+      grid += `<button class="cell ${on ? 'on' : ''} ${on && !s ? 'vac' : ''} ${gone ? 'gone' : ''} ${ui.sel === i ? 'sel' : ''} ${drag?.on && drag.set.has(i) ? pickCls(on) : ''}" data-act="s-cell" data-i="${i}" aria-label="${Math.floor(i / 10) + 1}行${(i % 10) + 1}列">${s ? `${T.mixed ? `<small>${esc(M.clsName(s.cls))}</small>` : ''}${s.no}<small>${esc(s.ini)}</small>` : on ? '空' : ''}</button>`;
     }
   }
-  const hint = ui.mode === 'seat' ? 'マスをタップすると席になる／席でなくなる' : ui.sel != null ? '選んだ席に座らせる生徒をタップ（席を続けてタップすると入れ替え）' : '席をタップして選ぶ。下の番号をタップすると、前の空いている席から座らせる';
+  const hint = ui.mode === 'seat' ? HINT : ui.sel != null ? '選んだ席に座らせる生徒をタップ（席を続けてタップすると入れ替え）' : '席をタップして選ぶ。下の番号をタップすると、前の空いている席から座らせる';
   el.innerHTML = `
   <div class="sform">
     <label>対象 <select id="s-tgt">${tg.map((t) => `<option value="${t.id}" ${t.id === T.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>
@@ -52,14 +58,93 @@ export function render(el) {
     <div class="seg"><button class="${ui.mode === 'seat' ? 'on' : ''}" data-act="s-mode" data-v="seat">席を作る</button><button class="${ui.mode === 'put' ? 'on' : ''}" data-act="s-mode" data-v="put">生徒を座らせる</button></div>
     <button class="btn sm" data-act="s-del">この配置を消す</button>` : ''}
   </div>
-  <div class="stu">${L ? `<div class="sgw"><div class="sgrid">${grid}</div></div><div class="desk">教卓</div>` : `<div class="empty">この対象の座席配置はまだありません。<br>上の「＋座席配置を作る」から作れます。</div>`}</div>
-  <div class="palette">${L ? `<div class="r1"><span style="font-size:14px">席 <b>${nSeat}</b>・生徒 <b>${act.length}</b>・まだ座っていない <b>${un.length}</b>人</span><span class="muted" style="font-size:13px">${hint}</span>
+  <div class="stu">${L ? `<div class="sgw"><div class="sgrid ${ui.mode === 'seat' ? 'mk' : ''}">${grid}</div></div><div class="desk">教卓</div>` : `<div class="empty">この対象の座席配置はまだありません。<br>上の「＋座席配置を作る」から作れます。</div>`}</div>
+  <div class="palette">${L ? `<div class="r1"><span style="font-size:14px">席 <b>${nSeat}</b>・生徒 <b>${act.length}</b>・まだ座っていない <b>${un.length}</b>人</span><span class="muted" id="s-hint" style="font-size:13px">${hint}</span>
     <span class="sp"></span><button class="btn sm" data-act="s-auto">番号順に並べる</button><button class="btn sm" data-act="s-clear">全員を立たせる</button></div>
     ${ui.mode === 'put' && un.length ? `<div class="nums">${un.map((s) => `<button class="nb" data-act="s-chip" data-k="${s.key}">${T.mixed ? esc(M.clsName(s.cls)) + '-' : ''}${s.no}<small>${esc(s.ini)}</small></button>`).join('')}</div>` : ''}` : ''}</div>`;
 }
 
 const saveLay = (L) => store.put(M.F.seats(), L);
 
+// ---------- ドラッグでまとめて席にする・なくす ----------
+// 1方向（横か縦）で、a〜b の範囲に触れるマスの番号。len: マス目全体の長さ
+const GAP = 4;   // .sgrid の gap と同じ
+export function hitRange(a, b, len) {
+  const w = (len - GAP * 9) / 10;
+  const lo = Math.min(a, b), hi = Math.max(a, b);
+  return [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter((c) => c * (w + GAP) <= hi && c * (w + GAP) + w >= lo);
+}
+// 変わるマスだけ色を付ける（もう席のマスを「席にする」ときは、そのまま）
+const pickCls = (isSeat) => (drag.add ? (isSeat ? '' : 'pick') : isSeat ? 'drop' : '');
+function paint() {
+  let n = 0;
+  for (const c of $$('.sgrid .cell')) {
+    const cls = drag?.on && drag.set.has(Number(c.dataset.i)) ? pickCls(c.classList.contains('on')) : '';
+    c.classList.toggle('pick', cls === 'pick');
+    c.classList.toggle('drop', cls === 'drop');
+    if (cls) n++;
+  }
+  const h = $('#s-hint');
+  if (h) h.textContent = drag?.on ? (drag.add ? `${n}席を足す` : `${n}席をなくす`) : HINT;
+}
+function down(ev) {
+  eatUntil = 0;
+  if (drag || !ev.isPrimary || ev.button !== 0) return;
+  const c = ev.target.closest?.('.sgrid.mk .cell');
+  if (!c) return;
+  const i = Number(c.dataset.i);
+  drag = { pid: ev.pointerId, lay: ui.lay, x: ev.clientX, y: ev.clientY, add: !c.classList.contains('on'), on: false, set: new Set([i]) };
+}
+function move(ev) {
+  if (!drag || ev.pointerId !== drag.pid) return;
+  if (ev.pointerType === 'mouse' && !(ev.buttons & 1)) { up(ev); return; }   // 画面の外でボタンを離していたとき
+  const g = $('.sgrid.mk');
+  if (!g) { drag = null; return; }
+  const r = g.getBoundingClientRect();
+  const cs = hitRange(drag.x - r.left, ev.clientX - r.left, r.width);
+  const rs = hitRange(drag.y - r.top, ev.clientY - r.top, r.height);
+  const set = new Set(rs.flatMap((y) => cs.map((x) => y * 10 + x)));
+  const same = set.size === drag.set.size && [...set].every((i) => drag.set.has(i));
+  const on = drag.on || set.size > 1 || Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) > 8;
+  if (same && on === drag.on) return;
+  drag.set = set; drag.on = on;
+  paint();
+}
+async function up(ev) {
+  if (!drag || ev.pointerId !== drag.pid) return;
+  const d = drag;
+  drag = null;
+  if (!d.on) return;   // 動かしていなければタップ（onClick の s-cell）
+  eatUntil = performance.now() + 350;
+  const { L } = current();
+  try {
+    if (L && L.id === d.lay) {
+      const cells = { ...L.cells };
+      const hit = [...d.set].filter((i) => (i in cells) !== d.add);
+      const sit = d.add ? 0 : hit.filter((i) => cells[i]).length;
+      if (hit.length && (!sit || await ask('席をまとめてなくす', `${hit.length}席をなくします。座っている生徒 ${sit}人は立たせます。`, 'なくす'))) {
+        for (const i of hit) { if (d.add) cells[i] = ''; else delete cells[i]; }
+        await saveLay({ ...L, cells });
+      }
+    }
+  } catch (e) { console.error(e); toast(`保存できませんでした: ${e.message}`); }
+  paint();
+}
+function cancel(ev) {
+  if (!drag || (ev.pointerId !== undefined && ev.pointerId !== drag.pid)) return;
+  drag = null;
+  paint();
+}
+export function watchDrag() {
+  document.addEventListener('pointerdown', down);
+  document.addEventListener('pointermove', move);
+  document.addEventListener('pointerup', up);
+  document.addEventListener('pointercancel', cancel);
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') cancel(ev); });
+  document.addEventListener('click', (ev) => { if (performance.now() < eatUntil && ev.target.closest?.('.sgrid')) { ev.stopPropagation(); ev.preventDefault(); } }, true);
+}
+
+// ---------- 操作 ----------
 export async function onClick(act, b, rerender) {
   const { T, lays, L } = current();
   switch (act) {
@@ -72,7 +157,7 @@ export async function onClick(act, b, rerender) {
       ui.lay = nl.id;
       ui.mode = old ? 'put' : 'seat';
       await saveLay(nl);
-      toast(old ? '前の配置の席の形をそのまま使い、生徒は全員立たせました。前の配置は残っています' : '10×10 のマスをタップして席を作ってください');
+      toast(old ? '前の配置の席の形をそのまま使い、生徒は全員立たせました。前の配置は残っています' : 'マスをドラッグすると、まとめて席にできます（1つずつタップでもよい）');
       return true;
     }
     case 's-del': {
