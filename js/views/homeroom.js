@@ -17,7 +17,7 @@ import * as wk from './week.js';
 import * as av from './away.js';
 import * as MT from '../meetings.js';
 import * as mt from './meetings.js';
-import { modal, closeModal, toast, ask, modalOpen } from '../ui.js';
+import { modal, closeModal, toast, backBtn, ask, modalOpen } from '../ui.js';
 
 const P7 = [1, 2, 3, 4, 5, 6, 7];
 const SCOL = { ab: 'var(--danger)', la: 'var(--warn)', el: 'var(--warn)', sus: 'var(--sus)', off: 'var(--off)', sp: 'var(--sp)', un: 'var(--un)' };
@@ -41,7 +41,7 @@ const label = (s) => `${s.no} ${s.ini}`.trim();
 export function head() {
   const d = day();
   const ses = session();
-  return `<div class="dnav"><button class="btn sm" data-act="h-prev" aria-label="前の日">‹</button>${d !== todayK() ? '<button class="btn sm warnb" data-act="h-today">今日に戻る</button>' : ''}<button class="btn sm" data-act="h-next" aria-label="次の日">›</button></div>
+  return `<div class="dnav"><button class="btn sm" data-act="h-prev" aria-label="前の日">‹</button>${backBtn(d !== todayK(), 'h-today', '今日')}<button class="btn sm" data-act="h-next" aria-label="次の日">›</button></div>
     <div class="seg"><button class="${ses === '朝' ? 'on' : ''}" data-act="h-ses" data-v="朝">朝礼</button><button class="${ses === '終' ? 'on' : ''}" data-act="h-ses" data-v="終">終礼</button></div>
     <div class="seg"><button class="${ui.mode === 'list' ? 'on' : ''}" data-act="h-mode" data-v="list">一覧</button><button class="${ui.mode === 'seat' ? 'on' : ''}" data-act="h-mode" data-v="seat">座席</button></div>`;
 }

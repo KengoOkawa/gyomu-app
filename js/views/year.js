@@ -12,7 +12,7 @@ import * as AW from '../away.js';
 import * as av from './away.js';
 import * as wk from './week.js';
 import { $, esc, md, todayK, addDays, D, WD, uid, isDateK } from '../util.js';
-import { modal, modalOpen, closeModal, toast, ask } from '../ui.js';
+import { modal, modalOpen, closeModal, toast, backBtn, ask } from '../ui.js';
 
 const KINDS = ['event', 'off', 'school', 'exam', 'staff'];
 const ui = { ym: sessionStorage.getItem('g7.yrym') || '', day: null, form: null };
@@ -31,7 +31,7 @@ const chks = () => C.calList().filter((r) => r.chk && r.kind !== 'count').sort((
 
 export function head() {
   const v = ym();
-  return `<div class="dnav"><button class="btn sm" data-act="y-prev" aria-label="前の月">‹</button>${v !== thisYm() ? '<button class="btn sm warnb" data-act="y-this">今月に戻る</button>' : ''}<button class="btn sm" data-act="y-next" aria-label="次の月">›</button></div>
+  return `<div class="dnav"><button class="btn sm" data-act="y-prev" aria-label="前の月">‹</button>${backBtn(v !== thisYm(), 'y-this', '今月')}<button class="btn sm" data-act="y-next" aria-label="次の月">›</button></div>
     <button class="btn sm" data-act="y-add">＋予定</button>`;
 }
 

@@ -49,6 +49,9 @@ header.bar {
   padding: max(8px, env(safe-area-inset-top, 0px)) 14px 8px; background: var(--surface); border-bottom: 1px solid var(--line);
 }
 .date { font-family: var(--font-display); font-weight: 700; font-size: 20px; white-space: nowrap; }
+.date .fx { display: inline-grid; font-variant-numeric: tabular-nums; }
+.date .fx > span { grid-area: 1 / 1; }
+.date .gh { visibility: hidden; }
 .date small { font: 500 14px var(--font-body); color: var(--muted); margin-left: 6px; }
 /* 予定: 幅が狭いときは、画面の名前を省いて見出しを1段にする（となりの「週・年間・面談」でわかる） */
 @media (max-width: 900px) { .date.yr small { display: none; } }
@@ -232,6 +235,7 @@ td.c, th.c { text-align: center; font-variant-numeric: tabular-nums; }
 .btn.warnb { color: var(--warn); border-color: var(--warn); background: var(--warn-soft); font-weight: 700; }
 .dnav { display: flex; gap: 4px; }
 .dnav .btn { min-width: 40px; }
+.dnav .btn.back { font-weight: 700; }
 .note { display: flex; gap: 10px; align-items: flex-start; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: 15px; line-height: 1.4; }
 .note:last-child { border-bottom: 0; }
 .note .chk { flex: none; width: 32px; height: 32px; border: 2px solid var(--line-strong); border-radius: 7px; display: grid; place-items: center; font-size: 16px; font-weight: 700; color: var(--on-accent); background: var(--surface); padding: 0; }

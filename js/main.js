@@ -33,7 +33,9 @@ const VIEWS = { hr: '朝礼・終礼', ls: '授業', yr: '予定', roster: '名�
 // ---------- 描画 ----------
 function renderHead() {
   const d = ui.view === 'hr' ? hr.day() : ui.view === 'ls' ? ls.day() : todayK();
-  $('#h-date').innerHTML = ui.view === 'yr' ? `${YSUB[ui.ysub].v.title()}<small>${YSUB[ui.ysub].t}</small>` : `${md(d)}<small>${VIEWS[ui.view]}</small>`;
+  // 題名の幅は、いちばん長い日付に合わせて決めておく（日付の文字数で、となりのボタンがずれないように。見えない見本 .gh を重ねる）
+  const fix = (now, wide) => `<span class="fx"><span>${now}</span><span class="gh" aria-hidden="true">${wide}</span></span>`;
+  $('#h-date').innerHTML = ui.view === 'yr' ? fix(`${YSUB[ui.ysub].v.title()}<small>${YSUB[ui.ysub].t}</small>`, '00/00〜00/00<small>年間スケジュール</small>') : fix(`${md(d)}<small>${VIEWS[ui.view]}</small>`, `00/00(水)<small>${VIEWS[ui.view]}</small>`);
   $('#h-date').classList.toggle('yr', ui.view === 'yr');
   $('#h-mid').innerHTML = ui.view === 'roster'
     ? `<div class="seg"><button class="${ui.sub === 'roster' ? 'on' : ''}" data-act="sub" data-v="roster">名簿</button><button class="${ui.sub === 'seats' ? 'on' : ''}" data-act="sub" data-v="seats">座席</button></div>`

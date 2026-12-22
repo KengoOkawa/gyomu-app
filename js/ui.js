@@ -3,6 +3,9 @@
 import { $, esc } from './util.js';
 
 let toastTimer = 0;
+// 「今日・今週・今月」に戻るボタン。いつも同じ場所に出し、もう戻っているときは押せないだけにする（出たり消えたりすると、となりの › の位置がずれるため）
+export const backBtn = (away, act, label) => `<button class="btn sm back ${away ? 'warnb' : ''}" data-act="${act}" aria-label="${label}に戻る" ${away ? '' : 'disabled'}>${label}</button>`;
+
 export function toast(msg, ms = 2800) {
   const t = $('#toast');
   t.textContent = msg;

@@ -13,7 +13,7 @@ import * as AW from '../away.js';
 import * as av from './away.js';
 import * as mt from './meetings.js';
 import { $, esc, md, todayK, addDays, D, K, WD, isDateK } from '../util.js';
-import { modal, closeModal, toast, ask } from '../ui.js';
+import { modal, closeModal, toast, backBtn, ask } from '../ui.js';
 import * as yr from './year.js';
 
 const ui = { mon: sessionStorage.getItem('g7.wkmon') || '', day: null, f: null, tf: null, done: false };
@@ -37,7 +37,7 @@ export const showDay = (k) => { setMon(C.weekStart(k)); ui.day = k; };
 
 export const title = () => `${short(mon())}〜${short(addDays(mon(), 4))}`;
 export function head() {
-  return `<div class="dnav"><button class="btn sm" data-act="w-prev" aria-label="前の週">‹</button>${mon() !== thisMon() ? '<button class="btn sm warnb" data-act="w-this">今週に戻る</button>' : ''}<button class="btn sm" data-act="w-next" aria-label="次の週">›</button></div>
+  return `<div class="dnav"><button class="btn sm" data-act="w-prev" aria-label="前の週">‹</button>${backBtn(mon() !== thisMon(), 'w-this', '今週')}<button class="btn sm" data-act="w-next" aria-label="次の週">›</button></div>
     <button class="btn sm" data-act="w-new">＋予定</button>`;
 }
 

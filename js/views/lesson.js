@@ -10,7 +10,7 @@ import { $, esc, md, todayK, addDays, pref, setPref } from '../util.js';
 import * as C from '../calendar.js';
 import * as S from '../syllabus.js';
 import * as AW from '../away.js';
-import { modal, closeModal, toast } from '../ui.js';
+import { modal, closeModal, toast, backBtn } from '../ui.js';
 
 const SCOL = { ab: 'var(--danger)', la: 'var(--warn)', sus: 'var(--sus)', off: 'var(--off)' };
 const ui = { day: null, cur: null, mode: pref('lsmode', 'list'), sel: null, flash: null, addP: null, prog: null, row: null };
@@ -25,7 +25,7 @@ const toMin = (s) => { const [h, m] = String(s || '').split(':').map(Number); re
 
 export function head() {
   const d = day();
-  return `<div class="dnav"><button class="btn sm" data-act="l-prev" aria-label="前の日">‹</button>${d !== todayK() ? '<button class="btn sm warnb" data-act="l-today">今日に戻る</button>' : ''}<button class="btn sm" data-act="l-next" aria-label="次の日">›</button></div>
+  return `<div class="dnav"><button class="btn sm" data-act="l-prev" aria-label="前の日">‹</button>${backBtn(d !== todayK(), 'l-today', '今日')}<button class="btn sm" data-act="l-next" aria-label="次の日">›</button></div>
     <div class="seg"><button class="${ui.mode === 'list' ? 'on' : ''}" data-act="l-mode" data-v="list">一覧</button><button class="${ui.mode === 'seat' ? 'on' : ''}" data-act="l-mode" data-v="seat">座席</button></div>`;
 }
 
