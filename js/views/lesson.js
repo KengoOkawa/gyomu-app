@@ -53,13 +53,14 @@ function ctx() {
 const who = (c, s) => M.stuLabel(s, c.mixed);
 
 // ---------- 画面 ----------
-function cell(c, s, hours, done) {
+// hit: いま指名している生徒（この時間の最後の指名）。次に指名するか取り消すまで、塗りつぶしておく
+function cell(c, s, hours, done, hit) {
   if (s.st !== 'in') return `<button class="st gone" disabled>${c.mixed ? `<span class="cl">${esc(M.clsName(s.cls))}</span>` : ''}<span class="no">${s.no}</span><span class="in">${esc(M.STATUS_TAG[s.st] || '在籍外')}</span></button>`;
   const r = R.rec(c.d, c.p, c.L.id, s.key) || {};
   const k = r.m ? R.CLS[r.m] : '';
   const lv = R.level(hours.get(s.key) || 0, c.L.units);
   const picked = done.has(s.key);
-  return `<button class="st ${k ? 's-' + k : ''} ${ui.sel === s.key ? 'sel' : ''} ${picked ? 'picked' : ''} ${ui.flash === s.key ? 'flash' : ''}" data-act="l-stu" data-k="${s.key}" aria-label="${esc(who(c, s))}番 ${esc(s.ini)} ${esc(R.summary(r) || '出席')}${picked ? ' 当たり済み' : ''}">${c.mixed ? `<span class="cl">${esc(M.clsName(s.cls))}</span>` : ''}${lv ? `<span class="bd ${lv > 5 ? 'dg' : ''}">×${lv}</span>` : ''}<span class="no">${s.no}</span><span class="in">${esc(s.ini)}</span>${r.m ? `<span class="tg" style="--sc:${SCOL[R.CLS[r.m]]}">${r.m}</span>` : ''}</button>`;
+  return `<button class="st ${k ? 's-' + k : ''} ${ui.sel === s.key ? 'sel' : ''} ${picked ? 'picked' : ''} ${hit === s.key ? 'hit' : ''} ${ui.flash === s.key ? 'flash' : ''}" data-act="l-stu" data-k="${s.key}" aria-label="${esc(who(c, s))}番 ${esc(s.ini)} ${esc(R.summary(r) || '出席')}${hit === s.key ? ' いま指名' : picked ? ' 当たり済み' : ''}">${c.mixed ? `<span class="cl">${esc(M.clsName(s.cls))}</span>` : ''}${lv ? `<span class="bd ${lv > 5 ? 'dg' : ''}">×${lv}</span>` : ''}<span class="no">${s.no}</span><span class="in">${esc(s.ini)}</span>${r.m ? `<span class="tg" style="--sc:${SCOL[R.CLS[r.m]]}">${r.m}</span>` : ''}</button>`;
 }
 
 function absLine(c) {
@@ -105,13 +106,16 @@ export function render(el) {
   const hours = R.absHours(L.id, M.yearStart(), c.d);
   const { done } = R.cycle(L.id);
   const t = C.periodTimes(c.d)[c.p];
+  const hit = R.sessionPicks(c.d, c.p, L.id).at(-1)?.key;
+  const one = (s) => cell(c, s, hours, done, hit);
+  const stu = ui.mode === 'seat' ? grid.seatGrid(L.id, c.stus, c.d, one, 'この授業') : `<div class="grid list">${c.stus.map(one).join('')}</div>`;
   el.innerHTML = `${tabs(c)}
   <div class="strip">
     <div class="r1"><span class="cnt">${c.p}限${t ? ` ${esc(t.s)}–${esc(t.e)}` : ''}　<b class="lname" style="--lc:${col(L)}">${esc(lname(L))}</b>　在籍 <b class="n">${c.act.length}</b>　出席 <b class="n">${c.act.length - out}</b></span>${c.mixed ? `<span class="muted" style="font-size:13px">${esc(M.membersLabel(L))}</span>` : ''}</div>
     <div class="abs">${absLine(c)}</div>
   </div>
-  <div class="stu">${ui.mode === 'seat' ? grid.seatGrid(L.id, c.stus, c.d, (s) => cell(c, s, hours, done), 'この授業') : `<div class="grid list">${c.stus.map((s) => cell(c, s, hours, done)).join('')}</div>`}</div>
-  <div class="zone">${contentCard(c)}${pickCard(c, done)}</div>`;
+  <div class="stu">${stu}</div>
+  <div class="zone">${contentCard(c)}${pickCard(c, done, hit && !stu.includes(`data-k="${hit}"`))}</div>`;
 }
 
 // ---------- 授業内容（シラバスと進度）・メモ ----------
@@ -162,7 +166,8 @@ function contentCard(c) {
   <div class="acts3 a4">${away ? `<button class="btn ${self?.left ? 'warnb' : ''}" data-act="aw-one" data-v="${c.d}|${c.p}|${esc(c.L.id)}">自習課題</button>` : ''}${self && !self.adv ? '' : `<button class="btn" data-act="l-post" ${!c.L.nosyl && e && pl.list.length ? '' : 'disabled'}>次回に延期</button>`}<button class="btn" data-act="l-memo">${n ? 'メモを直す' : 'メモ'}</button><button class="btn" data-act="l-prog-open">進度</button><button class="btn" data-act="l-past">過去の記録</button></div></div>`;
 }
 
-function pickCard(c, done) {
+// away: 指名した生徒が、座席の並びに出ていない（席に座らせていない）
+function pickCard(c, done, away) {
   const h = R.sessionPicks(c.d, c.p, c.L.id);
   const by = new Map(c.stus.map((s) => [s.key, s]));
   const last = h.length ? by.get(h[h.length - 1].key) : null;
@@ -172,6 +177,7 @@ function pickCard(c, done) {
   <div class="pick">
     <div class="pk-no n">${last ? esc(who(c, last)) : '—'}</div>
     <div class="pk-in">${last ? esc(last.ini) : 'まだ指名していません'}</div>
+    ${last && away ? '<div class="pk-meta ng">この生徒は、座席配置で席に座っていません</div>' : ''}
     <div class="pk-btns"><button class="btn pri" data-act="l-pick">指名する</button><button class="btn" data-act="l-unpick" ${h.length ? '' : 'disabled'}>取り消し</button></div>
     <div class="pk-meta">この周 当たり済み ${c.act.length - rest.length}／${c.act.length}人・残り ${rest.length}人${restOut ? `（うち この時間いない ${restOut}人）` : ''}</div>
     ${h.length ? `<div class="pk-meta">この時間: ${h.map((x) => { const s = by.get(x.key); return s ? esc(who(c, s)) : '?'; }).join('、')}</div>` : ''}
@@ -444,7 +450,7 @@ export async function onClick(act, b) {
     case 'l-d': await R.set(c.d, c.p, L.id, key, (r) => { r.md = r.md === v ? undefined : v; delete r.mt; }); return true;
     case 'l-pick': {
       const r = await R.pick(c.d, c.p, L.id, c.act);
-      if (r.key) { ui.flash = r.key; setTimeout(() => { if (ui.flash === r.key) ui.flash = null; }, 1500); }
+      if (r.key) { ui.flash = r.key; setTimeout(() => { if (ui.flash === r.key) ui.flash = null; }, 2000); }
       if (r.note) toast(r.note, 4500);
       return true;
     }

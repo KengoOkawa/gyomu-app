@@ -68,7 +68,7 @@ export function board(x) {
   return { slots: ss, rest, total, placed, ok, free: ss.filter((y) => !y.off && !y.stu.length).length };
 }
 
-// その日の面談（スケジュール帳・朝礼と終礼に出す）: [{ x, s, e, stu: [{ …生徒, s }] }]。まだ1人も入っていない日は、枠の時間だけ
+// その日の面談を1件にまとめたもの: [{ x, s, e, stu: [{ …生徒, s, e }] }]。まだ1人も入っていない日は、枠の時間だけ
 export function onDay(k) {
   const out = [];
   for (const x of sets()) {
@@ -76,7 +76,7 @@ export function onDay(k) {
     const ys = board(x).slots.filter((y) => y.d === k);
     const used = ys.filter((y) => y.stu.length);
     const span = used.length ? used : ys.filter((y) => !y.off);
-    if (span.length) out.push({ x, s: span[0].s, e: span.at(-1).e, stu: used.flatMap((y) => y.stu.map((v) => ({ ...v, s: y.s }))) });
+    if (span.length) out.push({ x, s: span[0].s, e: span.at(-1).e, stu: used.flatMap((y) => y.stu.map((v) => ({ ...v, s: y.s, e: y.e }))) });
   }
   return out;
 }

@@ -19,8 +19,9 @@ import * as aw from './views/away.js';
 import * as mt from './views/meetings.js';
 import { $, $$, md, todayK, fiscalYear, hm } from './util.js';
 import { toast, closeModal, ask, watchKeyboard } from './ui.js';
+import * as drag from './drag.js';
 
-export const VERSION = '0.9.5（2026-12-22）';
+export const VERSION = '0.9.6（2026-12-22）';
 const DEMO = new URLSearchParams(location.search).has('demo');
 const P = DEMO ? 'g7d.' : 'g7.';
 
@@ -241,7 +242,7 @@ async function boot() {
   });
   window.addEventListener('resize', () => requestAnimationFrame(fit));
   watchKeyboard();   // キーボードで「保存」が隠れないように
-  seats.watchDrag(render);   // 座席: ドラッグでまとめて席を作る・生徒を座らせる
+  drag.watch(render, [seats.areaDrag, seats.stuDrag, mt.stuDrag]);   // 座席: まとめて席を作る・生徒を座らせる　面談: 番号を枠に入れる
   store.onChange(() => { render(); if (!DEMO && store.fileNames().some(store.isDirty)) sync.soon(); });
   sync.onState(() => { renderPill(); if (ui.view === 'set') render(); lock.refresh(); });
   window.addEventListener('online', () => sync.request());

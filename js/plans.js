@@ -70,15 +70,19 @@ function rowOfTime(s, times) {
 
 // その日の並び（授業＋予定＋面談）。授業は行事で潰れたものを除き、休講は印を付けて残す
 // 授業の self: 出張・年休で自習になるもの（away.js）
-// 面談（meetings.js）は1日1件にまとめる: { type: 'mt', x: 面談, stu: その日の生徒（時刻の順） }
+// 面談（meetings.js）は、生徒1人ずつ: { type: 'mt', x: 面談, v: 生徒 }。まだだれも入っていない日は、枠の時間だけの1件（v なし）
+//   pack: 1日1件にまとめる（朝礼・終礼の予定のカードは低いため）: { type: 'mt', x: 面談, stu: その日の生徒（時刻の順） }
 // 1件: { type: 'lesson'|'plan'|'mt', row: 'all'|'am'|1〜7|'pm', min: 並べる順, when: 表示する時（1限・16:30〜18:00・終日）, … }
-export function itemsOn(k) {
+export function itemsOn(k, pack = false) {
   const times = C.periodTimes(k);
   const items = [];
   const aw = AW.awayPlans();
   for (const x of R.dayLessons(k)) if (!x.cut) items.push({ type: 'lesson', L: x.L, p: x.p, cancel: !!x.cancel, add: !!x.add, self: x.cancel || !aw.length ? null : AW.selfAt(k, x.p, x.L.id, aw) });
   for (const r of plansOn(k)) items.push({ type: 'plan', r, p: r.ps?.[0] || r.p, s: r.s, e: r.e });
-  for (const y of MT.onDay(k)) items.push({ type: 'mt', ...y });
+  for (const y of MT.onDay(k)) {
+    if (pack || !y.stu.length) items.push({ type: 'mt', ...y });
+    else for (const v of y.stu) items.push({ type: 'mt', x: y.x, v, s: v.s, e: v.e });
+  }
   for (const it of items) {
     if (it.p) {
       const tm = times[it.p];

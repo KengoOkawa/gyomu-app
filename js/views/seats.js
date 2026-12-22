@@ -7,17 +7,13 @@ import * as store from '../store.js';
 import * as M from '../model.js';
 import { $, $$, esc, md, todayK, uid, isDateK } from '../util.js';
 import { toast, ask } from '../ui.js';
+import * as dg from '../drag.js';
 
 const ui = { tgt: null, lay: null, mode: 'seat', sel: null };
 
 const hint = () => (ui.mode === 'seat' ? 'タップで1つずつ、ドラッグでまとめて席にする（席から始めると、まとめてなくす）'
   : ui.sel != null ? '選んだ席に座らせる生徒をタップ（席を続けてタップすると入れ替え）'
   : '生徒をドラッグで席へ。下に戻すと立たせる。番号のタップは、前の空いた席へ');
-// ドラッグ中のこと: { kind: 'area'（席を作る）| 'stu'（生徒を動かす）, pid, lay: 配置の id, x, y: 始めた点, t: 最後に動いた時, on: ドラッグになったか }
-//   area: add: 席にするか（なくすか）, set: 触れているマス
-//   stu: key: 生徒, from・to: 'list'（一覧）かマスの番号（to の null は元のまま）, miss: 席でないマスの上か, ghost: 指についてくるコマ, home: 元の場所
-let drag = null;
-let eatUntil = 0;   // ドラッグのあとに続けて来るクリックを、タップとして数えないため
 
 // 教卓に近い列の前から（左の列の、下の行から上へ）
 const order = (cells) => Object.keys(cells).map(Number).sort((x, y) => (x % 10) - (y % 10) || Math.floor(y / 10) - Math.floor(x / 10));
@@ -34,7 +30,7 @@ function current() {
 }
 
 export function render(el) {
-  if (dragging() && el.querySelector('.sgrid')) { late = true; return; }
+  if (el.querySelector('.sgrid') && dg.busy()) return;   // 引いているあいだは描き直さない（終わってから描き直す）
   const { tg, T, lays, L } = current();
   if (!T) {
     el.innerHTML = `<div class="stu"><div class="empty">座席を作る対象（担任の組・担当授業）がまだありません。<br>名簿で担任の組を決めるか、担当授業を入れてください。</div></div>`;
@@ -72,12 +68,29 @@ export function render(el) {
     ${ui.mode !== 'put' ? '' : un.length ? `<div class="nums">${chips}</div>` : `<div class="nums none">${act.length ? '全員座っています。席の生徒をここへ動かすと、立たせます' : 'この対象には生徒がいません'}</div>`}` : ''}</div>`;
   const nums = el.querySelector('.nums');
   if (nums && scroll) nums.scrollLeft = scroll;
-  if (drag?.on) paint();
+  dg.repaint();
 }
 
 const saveLay = (L) => store.put(M.F.seats(), L);
 
+// ---------- 引いているあいだの見せ方 ----------
+const say = (text) => { const h = $('#s-hint'); if (h) h.textContent = text || hint(); };
+// 案内の文字の長さが変わっても、マス目・一覧・ボタンが動かないように、大きさを止めておく
+function holdPalette() {
+  const p = $('.v-seats .palette'), h = $('#s-hint');
+  if (!p || !h) return;
+  p.style.height = `${p.offsetHeight}px`;
+  h.style.width = `${Math.ceil(h.getBoundingClientRect().width)}px`;
+  h.style.flex = 'none';
+}
+function freePalette() {
+  const p = $('.v-seats .palette'), h = $('#s-hint');
+  if (p) p.style.height = '';
+  if (h) { h.style.width = ''; h.style.flex = ''; }
+}
+
 // ---------- ドラッグでまとめて席にする・なくす ----------
+// 覚えておくこと: lay: 配置の id, add: 席にするか（なくすか）, set: 触れているマス
 // 1方向（横か縦）で、a〜b の範囲に触れるマスの番号。len: マス目全体の長さ
 const GAP = 4;   // .sgrid の gap と同じ
 export function hitRange(a, b, len) {
@@ -85,43 +98,55 @@ export function hitRange(a, b, len) {
   const lo = Math.min(a, b), hi = Math.max(a, b);
   return [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter((c) => c * (w + GAP) <= hi && c * (w + GAP) + w >= lo);
 }
-// 変わるマスだけ色を付ける（もう席のマスを「席にする」ときは、そのまま）
-const pickCls = (isSeat) => (drag.add ? (isSeat ? '' : 'pick') : isSeat ? 'drop' : '');
-function paintArea() {
-  const d = drag?.kind === 'area' && drag.on ? drag : null;
+// 始めた点から今の点までの長方形に触れるマス
+function hitSet(d, x, y) {
+  const r = $('.sgrid.mk')?.getBoundingClientRect();
+  if (!r) return null;
+  const cs = hitRange(d.x - r.left, x - r.left, r.width);
+  return new Set(hitRange(d.y - r.top, y - r.top, r.height).flatMap((v) => cs.map((c) => v * 10 + c)));
+}
+// 変わるマスだけ色を付ける（もう席のマスを「席にする」ときは、そのまま）。d が無ければ消す
+function paintArea(d) {
   let n = 0;
   for (const c of $$('.sgrid .cell')) {
-    const cls = d && d.set.has(Number(c.dataset.i)) ? pickCls(c.classList.contains('on')) : '';
-    c.classList.toggle('pick', cls === 'pick');
-    c.classList.toggle('drop', cls === 'drop');
-    if (cls) n++;
+    const hit = !!d && d.set.has(Number(c.dataset.i)) && c.classList.contains('on') !== d.add;
+    c.classList.toggle('pick', hit && d.add);
+    c.classList.toggle('drop', hit && !d.add);
+    if (hit) n++;
   }
-  return d ? (d.add ? `${n}席を足す` : `${n}席をなくす`) : '';
+  say(d && (d.add ? `${n}席を足す` : `${n}席をなくす`));
 }
-function moveArea(ev) {
-  const g = $('.sgrid.mk');
-  if (!g) { finish(); return; }
-  const r = g.getBoundingClientRect();
-  const cs = hitRange(drag.x - r.left, ev.clientX - r.left, r.width);
-  const rs = hitRange(drag.y - r.top, ev.clientY - r.top, r.height);
-  const set = new Set(rs.flatMap((y) => cs.map((x) => y * 10 + x)));
-  const same = set.size === drag.set.size && [...set].every((i) => drag.set.has(i));
-  const on = drag.on || set.size > 1 || Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) > 8;
-  if (same && on === drag.on) return;
-  if (on && !drag.on) holdPalette();
-  drag.set = set; drag.on = on;
-  paint();
-}
-async function dropArea(d, L) {
-  const cells = { ...L.cells };
-  const hit = [...d.set].filter((i) => (i in cells) !== d.add);
-  const sit = d.add ? 0 : hit.filter((i) => cells[i]).length;
-  if (!hit.length || (sit && !(await ask('席をまとめてなくす', `${hit.length}席をなくします。座っている生徒 ${sit}人は立たせます。`, 'なくす')))) return;
-  for (const i of hit) { if (d.add) cells[i] = ''; else delete cells[i]; }
-  await saveLay({ ...L, cells });
-}
+export const areaDrag = {
+  pick(t) {
+    const c = t.closest('.v-seats .sgrid.mk .cell');
+    return c && { lay: ui.lay, add: !c.classList.contains('on'), set: new Set() };
+  },
+  begins: (d, x, y) => Math.hypot(x - d.x, y - d.y) > 8 || hitSet(d, x, y)?.size > 1,
+  start: () => holdPalette(),
+  move(d, x, y) {
+    const set = hitSet(d, x, y);
+    if (!set) return false;
+    if (set.size === d.set.size && [...set].every((i) => d.set.has(i))) return true;
+    d.set = set;
+    paintArea(d);
+    return true;
+  },
+  paint: paintArea,
+  end() { paintArea(null); freePalette(); },
+  async drop(d) {
+    const { L } = current();
+    if (L?.id !== d.lay) return;
+    const cells = { ...L.cells };
+    const hit = [...d.set].filter((i) => (i in cells) !== d.add);
+    const sit = d.add ? 0 : hit.filter((i) => cells[i]).length;
+    if (!hit.length || (sit && !(await ask('席をまとめてなくす', `${hit.length}席をなくします。座っている生徒 ${sit}人は立たせます。`, 'なくす')))) return;
+    for (const i of hit) { if (d.add) cells[i] = ''; else delete cells[i]; }
+    await saveLay({ ...L, cells });
+  },
+};
 
 // ---------- 生徒のコマをドラッグして、座らせる・入れ替える・一覧に戻す ----------
+// 覚えておくこと: lay, key: 生徒, from・to: 'list'（一覧）かマスの番号（to の null は元のまま）, miss: 席でないマスの上か
 // 生徒を動かしたあとの席。to: マスの番号 か 'list'（一覧）。変わらないときは null。known: 今の対象にいる生徒か
 export function place(cells, key, to, known = () => true) {
   const next = { ...cells };
@@ -149,39 +174,8 @@ function targetAt(x, y) {
   const p = $('.v-seats .palette')?.getBoundingClientRect();
   return { to: p && inside(p) ? 'list' : null, miss: false };
 }
-function moveStu(ev) {
-  const d = drag;
-  if (!d.on) {
-    if (Math.hypot(ev.clientX - d.x, ev.clientY - d.y) <= (ev.pointerType === 'mouse' ? 5 : 10)) return;
-    const src = $$('.v-seats [data-k]').find((n) => n.dataset.k === d.key);
-    if (!src) { finish(); return; }
-    d.on = true;
-    d.from = src.dataset.i === undefined ? 'list' : Number(src.dataset.i);
-    ui.sel = null;
-    $('.sgrid .cell.sel')?.classList.remove('sel');
-    holdPalette();
-    const r = src.getBoundingClientRect();
-    d.home = [r.left + r.width / 2, r.top + r.height / 2];
-    d.ghost = document.createElement('div');
-    d.ghost.className = 'sghost';
-    d.ghost.innerHTML = src.innerHTML;
-    const size = $('.sgrid .cell').getBoundingClientRect().width;   // 席と同じ大きさ（大きいと、行き先の席の枠が隠れる）
-    d.ghost.style.width = d.ghost.style.height = `${Math.max(34, size)}px`;
-    document.body.append(d.ghost);
-  }
-  d.ghost.style.left = `${ev.clientX}px`;
-  d.ghost.style.top = `${ev.clientY}px`;
-  const { to, miss } = targetAt(ev.clientX, ev.clientY);
-  d.miss = miss;
-  const t = to === d.from ? null : to;
-  if (t !== d.to) { d.to = t; paint(); }
-}
-function paintStu() {
-  const d = drag?.kind === 'stu' && drag.on ? drag : null;
-  for (const n of $$('.v-seats [data-k]')) n.classList.toggle('lift', !!d && n.dataset.k === d.key);
-  for (const c of $$('.sgrid .cell')) c.classList.toggle('to', !!d && d.to === Number(c.dataset.i));
-  $('.v-seats .palette')?.classList.toggle('to', d?.to === 'list');
-  if (!d) return '';
+// 離すとどうなるか
+function stuText(d) {
   const { T, L } = current();
   const name = (key) => { const s = T?.mem.find((x) => x.key === key); return s ? `${M.stuLabel(s, T.mixed)}番` : ''; };
   const me = name(d.key);
@@ -190,94 +184,51 @@ function paintStu() {
   const other = name(L?.cells[d.to]);
   return !other ? `${me}をこの席へ` : d.from === 'list' ? `${me}をこの席へ（${other}は一覧に戻す）` : `${me}と ${other}を入れ替える`;
 }
-async function dropStu(d, { T, L }) {
-  const known = (key) => T.mem.some((s) => s.key === key);
-  const out = d.from === 'list' && typeof d.to === 'number' ? T.mem.find((s) => s.key === L.cells[d.to]) : null;
-  const cells = d.to === null ? null : place(L.cells, d.key, d.to, known);
-  if (!cells) {
-    if (d.miss) toast('ここは席ではありません（「席を作る」で席にできます）');
-    d.ghost.classList.add('back');   // 元の場所へ戻って消える
-    d.ghost.style.left = `${d.home[0]}px`;
-    d.ghost.style.top = `${d.home[1]}px`;
-    await new Promise((r) => setTimeout(r, 160));
-    return;
-  }
-  await saveLay({ ...L, cells });
-  if (out && out.st === 'in') toast(`${M.stuLabel(out, T.mixed)}番は一覧に戻しました`);
+function paintStu(d) {
+  for (const n of $$('.v-seats [data-k]')) n.classList.toggle('lift', !!d && n.dataset.k === d.key);
+  for (const c of $$('.sgrid .cell')) c.classList.toggle('to', !!d && d.to === Number(c.dataset.i));
+  $('.v-seats .palette')?.classList.toggle('to', d?.to === 'list');
+  say(d && stuText(d));
 }
-
-// ---------- ドラッグの共通 ----------
-let rerender = () => {};
-let late = false;   // ドラッグ中に描き直しの合図が来たか（同期など。終わってから描き直す）
-const dragging = () => drag && performance.now() - drag.t < 10000;   // 終わりの合図が届かなかったとき、画面が止まったままにならないように
-// 引いているあいだに案内の文字の長さが変わっても、マス目・一覧・ボタンが動かないように、大きさを止めておく
-function holdPalette() {
-  const p = $('.v-seats .palette'), h = $('#s-hint');
-  if (!p || !h) return;
-  p.style.height = `${p.offsetHeight}px`;
-  h.style.width = `${Math.ceil(h.getBoundingClientRect().width)}px`;
-  h.style.flex = 'none';
-}
-function freePalette() {
-  const p = $('.v-seats .palette'), h = $('#s-hint');
-  if (p) p.style.height = '';
-  if (h) { h.style.width = ''; h.style.flex = ''; }
-}
-function paint() {
-  const text = [paintArea(), paintStu()].find(Boolean);
-  const h = $('#s-hint');
-  if (h) h.textContent = text || hint();
-}
-function finish() {
-  const d = drag;
-  drag = null;
-  if (d?.on) {
-    paint();
-    freePalette();
-  }
-  if (late) { late = false; setTimeout(rerender, 80); }   // すぐ描き直すと、このあとに来るタップが行き先を失う
-  return d;
-}
-function down(ev) {
-  eatUntil = 0;
-  if (!ev.isPrimary || ev.button !== 0) return;
-  if (drag) cancel({});
-  const c = ev.target.closest?.('.v-seats .sgrid .cell, .v-seats .nb[data-k]');
-  if (!c) return;
-  const base = { pid: ev.pointerId, lay: ui.lay, x: ev.clientX, y: ev.clientY, t: performance.now(), on: false };
-  if (c.closest('.sgrid.mk')) drag = { ...base, kind: 'area', add: !c.classList.contains('on'), set: new Set([Number(c.dataset.i)]) };
-  else if (c.dataset.k) drag = { ...base, kind: 'stu', key: c.dataset.k, from: null, to: undefined, miss: false, ghost: null, home: null };
-}
-function move(ev) {
-  if (!drag || ev.pointerId !== drag.pid) return;
-  if (ev.pointerType === 'mouse' && !(ev.buttons & 1)) { up(ev); return; }   // 画面の外でボタンを離していたとき
-  drag.t = performance.now();
-  if (drag.kind === 'area') moveArea(ev); else moveStu(ev);
-}
-async function up(ev) {
-  if (!drag || ev.pointerId !== drag.pid) return;
-  const d = finish();
-  if (!d.on) return;   // 動かしていなければタップ（onClick の s-cell・s-chip）
-  eatUntil = performance.now() + 350;
-  const cur = current();
-  try {
-    if (cur.L && cur.L.id === d.lay) await (d.kind === 'area' ? dropArea(d, cur.L) : dropStu(d, cur));
-  } catch (e) { console.error(e); toast(`保存できませんでした: ${e.message}`); }
-  d.ghost?.remove();
-}
-function cancel(ev) {
-  if (!drag || (ev.pointerId !== undefined && ev.pointerId !== drag.pid)) return;
-  finish().ghost?.remove();
-}
-export function watchDrag(render) {
-  rerender = render;
-  document.addEventListener('pointerdown', down);
-  document.addEventListener('pointermove', move);
-  document.addEventListener('pointerup', up);
-  document.addEventListener('pointercancel', cancel);
-  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') cancel(ev); });
-  document.addEventListener('click', (ev) => { if (performance.now() < eatUntil && ev.target.closest?.('.v-seats')) { ev.stopPropagation(); ev.preventDefault(); } }, true);
-}
+export const stuDrag = {
+  pick(t) {
+    const c = t.closest('.v-seats .sgrid.pt .cell[data-k], .v-seats .nb[data-k]');
+    return c && { lay: ui.lay, key: c.dataset.k, from: null, to: undefined, miss: false };
+  },
+  start(d) {
+    const src = $$('.v-seats [data-k]').find((n) => n.dataset.k === d.key);
+    if (!src) return false;
+    d.from = src.dataset.i === undefined ? 'list' : Number(src.dataset.i);
+    ui.sel = null;
+    $('.sgrid .cell.sel')?.classList.remove('sel');
+    holdPalette();
+    dg.lift(d, src, src.innerHTML, Math.max(34, $('.sgrid .cell').getBoundingClientRect().width));   // 席と同じ大きさ（大きいと、行き先の席の枠が隠れる）
+    return true;
+  },
+  move(d, x, y) {
+    const { to, miss } = targetAt(x, y);
+    d.miss = miss;
+    const t = to === d.from ? null : to;
+    if (t !== d.to) { d.to = t; paintStu(d); }
+    return true;
+  },
+  paint: paintStu,
+  end() { paintStu(null); freePalette(); },
+  async drop(d) {
+    const { T, L } = current();
+    if (L?.id !== d.lay) return false;
+    const known = (key) => T.mem.some((s) => s.key === key);
+    const out = d.from === 'list' && typeof d.to === 'number' ? T.mem.find((s) => s.key === L.cells[d.to]) : null;
+    const cells = d.to === null ? null : place(L.cells, d.key, d.to, known);
+    if (!cells) {
+      if (d.miss) toast('ここは席ではありません（「席を作る」で席にできます）');
+      return false;
+    }
+    await saveLay({ ...L, cells });
+    if (out && out.st === 'in') toast(`${M.stuLabel(out, T.mixed)}番は一覧に戻しました`);
+    return true;
+  },
+};
 
 // ---------- 操作 ----------
 export async function onClick(act, b, rerender) {

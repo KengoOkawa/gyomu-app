@@ -74,11 +74,11 @@ function chip(k, it, showWhen) {
   if (it.type === 'lesson') {
     return `<button class="wi ${it.cancel ? 'cx' : ''}" style="--col:${col(it.L)}" data-act="w-ls" data-v="${k}|${it.p}|${esc(it.L.id)}">${when}${av.badge(it.self)}${esc(it.L.label)} ${esc(it.L.subject)}${it.cancel ? '<i>休講</i>' : it.add ? '<i>追加</i>' : ''}</button>`;
   }
-  if (it.type === 'mt') return `<button class="wi pl" data-act="mt-go" data-v="${esc(it.x.id)}|${k}">${when}${esc(mt.itemName(it))}</button>`;
+  if (it.type === 'mt') return `<button class="wi mt ${it.v?.ok ? 'ok' : ''}" data-act="mt-go" data-v="${mt.goTo(it, k)}">${when}${mt.itemOne(it)}</button>`;
   return `<button class="wi pl ${av.cls(it.r)}" data-act="w-pl" data-v="${k}|${esc(it.r.id)}">${it.r.away ? av.kind(it.r, when) : when + esc(it.r.t)}${it.r.rep === 'w' ? '<i>毎週</i>' : ''}</button>`;
 }
 function row(k, it) {
-  if (it.type === 'mt') return `<button class="wrow pl" data-act="mt-go" data-v="${esc(it.x.id)}|${k}"><span class="tm">${esc(it.when)}</span><span class="tx">${esc(mt.itemName(it))}${mt.itemList(it)}</span></button>`;
+  if (it.type === 'mt') return `<button class="wrow mt ${it.v?.ok ? 'ok' : ''}" data-act="mt-go" data-v="${mt.goTo(it, k)}"><span class="tm">${esc(it.when)}</span><span class="tx">${mt.itemOne(it)}</span></button>`;
   const text = it.type === 'lesson' ? `${esc(it.L.label)} ${esc(it.L.subject)}${it.cancel ? '（休講）' : it.add ? '（追加）' : ''}${av.badge(it.self, true)}` : `${it.r.away ? av.kind(it.r) : esc(it.r.t)}${it.r.rep === 'w' ? ' <i>毎週</i>' : ''}`;
   const act = it.type === 'lesson' ? `data-act="w-ls" data-v="${k}|${it.p}|${esc(it.L.id)}"` : `data-act="w-pl" data-v="${k}|${esc(it.r.id)}"`;
   return `<button class="wrow ${it.type === 'plan' ? 'pl' : ''} ${av.cls(it.r)} ${it.cancel ? 'cx' : ''}" ${act} ${it.type === 'lesson' ? `style="--col:${col(it.L)}"` : ''}><span class="tm">${esc(it.when)}</span><span class="tx">${text}</span></button>`;

@@ -1,5 +1,6 @@
 // views/meetings.js — 三者面談などの日程表（担任の組。番号で入れる）
 // 左（上）に日にち×時刻の枠、右（下）にまだの番号。操作の名前は mt- で始まる。
+//   番号のコマをドラッグ: 枠へ入れる・別の枠へ移す（入っていれば入れ替え）・「まだの番号」へ戻して枠から外す
 //   枠をタップ → 番号をタップ: 入ったら次の空いた枠へ移るので、番号を続けてタップできる
 //   番号をタップ → 枠をタップ: でも入る。入っている番号を選んで別の枠をタップすると移る（入っている枠なら入れ替え）
 // 自分の授業・予定・出張と重なる枠には印を出す（入れることはできる）。
@@ -11,11 +12,12 @@ import * as AW from '../away.js';
 import * as MT from '../meetings.js';
 import { $, $$, esc, md, todayK, addDays, D, uid, isDateK, isTime, toMin } from '../util.js';
 import { modal, closeModal, toast, ask } from '../ui.js';
+import * as dg from '../drag.js';
 
 const NAMES = ['三者面談', '二者面談', '保護者面談'];
 const LENS = [10, 15, 20, 30];
-// sel: 選んでいるもの（{ key } か { d, s }）　undo: 戻すための前の中身の並び　go: 描いたあとに見せる日
-const ui = { id: sessionStorage.getItem('g7.mtid') || '', sel: null, undo: [], go: '', f: null, note: null, at: ['', 0, 0] };
+// sel: 選んでいるもの（{ key } か { d, s }）　undo: 戻すための前の中身の並び　go: 描いたあとに見せる日　hl: 描いたあとに光らせる生徒
+const ui = { id: sessionStorage.getItem('g7.mtid') || '', sel: null, undo: [], go: '', hl: '', f: null, note: null, at: ['', 0, 0] };
 
 const hrClass = () => M.hrClasses()[0] || null;
 const cur = () => MT.get(ui.id) || MT.current();
@@ -23,13 +25,16 @@ const pick = (id) => { ui.id = id; ui.sel = null; ui.undo = []; ui.go = todayK()
 const who = (v) => `${v.no}番${v.ini ? ` ${v.ini}` : ''}`;
 const when = (y) => `${md(y.d)} ${y.s}`;
 
-// スケジュール帳・朝礼と終礼の予定から開く（'面談|日付'）
-export function show(v) { const [id, k] = v.split('|'); if (MT.get(id)) pick(id); ui.go = k; }
+// スケジュール帳・朝礼と終礼の予定から開く（'面談|日付' か '面談|日付|生徒キー'）
+export function show(v) { const [id, k, key] = v.split('|'); if (MT.get(id)) pick(id); ui.go = k; ui.hl = key || ''; }
 
 export const title = () => esc(cur()?.t || '面談');
 export const head = () => '<button class="btn sm" data-act="mt-new">＋面談</button>';
 
 // ---------- ほかの画面に出す部品（スケジュール帳・朝礼と終礼の予定） ----------
+// スケジュール帳は1人ずつ、朝礼・終礼は1日1件（plans.js の itemsOn）
+export const goTo = (it, k) => `${esc(it.x.id)}|${k}${it.v ? `|${esc(it.v.key)}` : ''}`;
+export const itemOne = (it) => (it.v ? `<b>${it.v.no}</b>${it.v.ini ? ` ${esc(it.v.ini)}` : ''}${it.v.ok ? '<em>済</em>' : ''}${it.v.st !== 'in' ? `<em class="ng">${esc(M.STATUS_TAG[it.v.st] || '在籍外')}</em>` : ''}<i>${esc(it.x.t)}</i>` : esc(itemName(it)));
 export const itemName = (it) => `${it.x.t}${it.stu.length ? ` ${it.stu.length}人` : '（番号はまだ）'}`;
 export const itemList = (it) => (it.stu.length ? `<small class="mtl">${it.stu.map((v) => `<span class="${v.ok ? 'ok' : ''}">${v.s} <b>${v.no}</b>${v.ini ? ` ${esc(v.ini)}` : ''}${v.ok ? ' 済' : ''}</span>`).join('')}</small>` : '');
 
@@ -66,10 +71,10 @@ const stuOf = (b, key) => slotOf(b, key)?.stu.find((v) => v.key === key) || b.re
 function slotHtml(y, busy) {
   const w = busy(y);
   const body = y.stu.length
-    ? `${y.stu.map((v) => `<span class="mw ${v.ok ? 'ok' : ''}"><b>${v.no}</b>${esc(v.ini)}${v.ok ? '<em>済</em>' : ''}${v.st !== 'in' ? `<em class="ng">${esc(M.STATUS_TAG[v.st] || '在籍外')}</em>` : ''}</span>`).join('')}${y.stu.length > 1 ? '<em class="ng">重なり</em>' : ''}`
+    ? `${y.stu.map((v) => `<span class="mw ${v.ok ? 'ok' : ''}" data-k="${esc(v.key)}"><b>${v.no}</b>${esc(v.ini)}${v.ok ? '<em>済</em>' : ''}${v.st !== 'in' ? `<em class="ng">${esc(M.STATUS_TAG[v.st] || '在籍外')}</em>` : ''}</span>`).join('')}${y.stu.length > 1 ? '<em class="ng">重なり</em>' : ''}`
     : y.off ? '<span class="muted">使わない</span>' : '';
   const note = y.stu.map((v) => v.note).filter(Boolean).join('・');
-  return `<button class="ms ${y.stu.length ? 'in' : y.off ? 'no' : 'fr'} ${isSel(y) ? 'sel' : ''}" data-act="mt-slot" data-v="${y.d}|${y.s}" aria-label="${when(y)} ${y.stu.length ? y.stu.map(who).join('と') : y.off ? '使わない枠' : '空き'}"><span class="tm">${y.s}</span><span class="mb">${body}${note ? `<small>${esc(note)}</small>` : ''}${w && !y.off ? `<small class="w">${esc(w)}</small>` : ''}</span></button>`;
+  return `<button class="ms ${y.stu.length ? 'in' : y.off ? 'no' : 'fr'} ${isSel(y) ? 'sel' : ''} ${y.stu.some((v) => v.key === ui.hl) ? 'hl' : ''}" data-act="mt-slot" data-v="${y.d}|${y.s}"${y.off ? ' data-off="1"' : ''} aria-label="${when(y)} ${y.stu.length ? y.stu.map(who).join('と') : y.off ? '使わない枠' : '空き'}"><span class="tm">${y.s}</span><span class="mb">${body}${note ? `<small>${esc(note)}</small>` : ''}${w && !y.off ? `<small class="w">${esc(w)}</small>` : ''}</span></button>`;
 }
 function dayTags(k, c) {
   const i = C.dayFor(k, C.scopeOfClass(c));
@@ -92,14 +97,15 @@ function palette(x, b) {
     const y = slotAt(b, s.d, s.s);
     msg = `<b class="big">${when(y)}</b><span class="muted hint">${y.off ? '使わないことにした枠です' : b.rest.length ? 'ここに入れる番号をタップ' : '入れる番号はもうありません'}</span>`;
     btns = `<button class="btn sm" data-act="mt-off">${y.off ? '使う枠に戻す' : 'この枠は使わない'}</button>${stop}`;
-  } else msg = `<span class="muted hint">${b.rest.length ? '枠か番号をタップして、入れていきます' : '全員の枠が決まりました。番号をタップすると、移す・済んだ・メモができます'}</span>`;
+  } else msg = `<span class="muted hint">${b.rest.length ? '番号を枠へドラッグ。枠か番号をタップしても入れられます' : '全員の枠が決まりました。番号をドラッグすると移せます。タップすると、済んだ・メモができます'}</span>`;
   const nums = b.rest.map((v) => `<button class="nb ${s?.key === v.key ? 'on' : ''}" data-act="mt-num" data-k="${v.key}" aria-label="${who(v)}">${v.no}<small>${esc(v.ini)}</small>${v.note ? `<small class="nt">${esc(v.note)}</small>` : v.was ? `<small class="nt">前 ${esc(md(v.was.d).replace(/\(.\)/, ''))} ${esc(v.was.s)}</small>` : ''}</button>`).join('');
-  return `<div class="palette"><div class="r1">${msg}</div>${btns ? `<div class="r1">${btns}</div>` : ''}
-    ${b.rest.length ? `<p class="sub" style="margin:2px 0 0">まだの番号（${b.rest.length}人）</p><div class="nums">${nums}</div>` : ''}
+  return `<div class="palette"><div class="r1" id="mt-hint">${msg}</div>${btns ? `<div class="r1">${btns}</div>` : ''}
+    ${b.rest.length ? `<p class="sub" style="margin:2px 0 0">まだの番号（${b.rest.length}人）</p><div class="nums">${nums}</div>` : b.placed ? '<div class="nums none">枠の番号をここへ動かすと、枠から外せます</div>' : ''}
     ${b.rest.length || ui.undo.length ? `<div class="r1">${b.rest.length ? '<button class="btn sm" data-act="mt-auto">残りを番号順に入れる</button>' : ''}${ui.undo.length ? '<button class="btn sm" data-act="mt-undo">ひとつ戻す</button>' : ''}</div>` : ''}</div>`;
 }
 
 export function render(el) {
+  if ($('.mbd', el) && dg.busy()) return;   // 引いているあいだは描き直さない（終わってから描き直す）
   const c = hrClass();
   const x = cur();
   if (!c || !x) {
@@ -108,6 +114,7 @@ export function render(el) {
   }
   // 描き直しても、見ていた場所（スクロール）を保つ
   const old = $('.mbd', el);
+  const nx = $('.nums', el)?.scrollLeft || 0;
   if (old) ui.at = [old.dataset.id, old.scrollLeft, old.scrollTop];
   const b = MT.board(x);
   if (ui.sel && !(ui.sel.key ? stuOf(b, ui.sel.key) : slotAt(b, ui.sel.d, ui.sel.s))) ui.sel = null;
@@ -131,6 +138,8 @@ export function render(el) {
     <div class="mbd" data-id="${esc(x.id)}">${cols || '<div class="empty">枠がありません。「日にちと時間」で決めてください。</div>'}</div>
     ${palette(x, b)}`;
   const box = $('.mbd', el);
+  const nums = $('.nums', el);   // スマホでは番号の一覧を横に送る。描き直しても同じ所を見せる
+  if (nums && nx) nums.scrollLeft = nx;
   if (ui.at[0] === x.id) { box.scrollLeft = ui.at[1]; box.scrollTop = ui.at[2]; }
   if (ui.go) {
     const i = days.findIndex((k) => k >= ui.go);
@@ -138,7 +147,9 @@ export function render(el) {
     box.scrollTop = 0;
     box.scrollLeft = m ? m.offsetLeft - box.offsetLeft : 0;
     ui.go = '';
+    if (ui.hl) { $('.ms.hl', box)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const h = ui.hl; setTimeout(() => { if (ui.hl === h) ui.hl = ''; }, 2000); }
   }
+  dg.repaint();
 }
 
 // ---------- 入れる・移す ----------
@@ -152,6 +163,7 @@ async function place(x, b, key, y) {
   if (other.length) toast(from ? `${v.no}番と ${other.map((o) => o.no).join('・')}番 を入れ替えました` : `${v.no}番を入れました。${other.map((o) => o.no).join('・')}番 は「まだ」に戻りました`, 4000);
   else if (from) toast(`${v.no}番を ${when(y)} に移しました`);
 }
+const takeOut = async (x, key) => remember(await MT.change(x, [[key, (r) => { delete r.date; delete r.s; delete r.ok; }]]));
 // 続けて入れるときの、次の空いた枠（自分の授業などと重なる枠は飛ばす）
 function nextFree(x, y) {
   const b = MT.board(x);
@@ -175,6 +187,78 @@ async function auto(x, b) {
   ui.sel = null;
   return true;
 }
+
+// ---------- 番号のコマをドラッグして、入れる・移す・外す ----------
+// 覚えておくこと: set: 面談の id, key: 生徒, from・to: 'list'（まだの番号）か '日付|時刻'（to の null は元のまま）, off: 使わない枠の上か
+const slotOn = (b, v) => { const [d, s] = v.split('|'); return slotAt(b, d, s); };
+// 離すとどうなるか
+function dragText(d) {
+  const x = MT.get(d.set);
+  const b = x && MT.board(x);
+  const v = b && stuOf(b, d.key);
+  if (!v) return '';
+  if (d.to === null) return d.off ? 'ここは使わない枠です' : `${who(v)} を動かしています（枠と「まだの番号」のほかで離すと、元のまま）`;
+  if (d.to === 'list') return `${who(v)} を枠から外す`;
+  const y = slotOn(b, d.to);
+  const others = y.stu.map((o) => `${o.no}番`).join('・');
+  const w = busyMap(b)(y);
+  return `${who(v)} を ${when(y)} へ${!others ? '' : d.from === 'list' ? `（${others}は「まだ」に戻す）` : `（${others}と入れ替え）`}${w ? `　${w} と重なります` : ''}`;
+}
+function paintDrag(d) {
+  for (const n of $$('.v-meet [data-k]')) n.classList.toggle('lift', !!d && n.dataset.k === d.key);
+  for (const n of $$('.v-meet .ms')) n.classList.toggle('to', !!d && d.to === n.dataset.v);
+  $('.v-meet .palette')?.classList.toggle('to', d?.to === 'list');
+  const h = $('#mt-hint');
+  if (d && h) h.innerHTML = `<span class="hint">${esc(dragText(d))}</span>`;
+}
+export const stuDrag = {
+  pick(t) {
+    const n = t.closest('.v-meet .mw[data-k], .v-meet .nb[data-k]');
+    return n && { set: cur()?.id, key: n.dataset.k, from: null, to: undefined, off: false };
+  },
+  start(d) {
+    const src = $$('.v-meet [data-k]').find((n) => n.dataset.k === d.key);
+    const x = MT.get(d.set);
+    const v = x && stuOf(MT.board(x), d.key);
+    if (!src || !v) return false;
+    d.from = src.closest('.ms')?.dataset.v || 'list';
+    ui.sel = null;
+    $('.v-meet .ms.sel')?.classList.remove('sel');
+    $('.v-meet .nb.on')?.classList.remove('on');
+    const p = $('.v-meet .palette');
+    // 案内の文字の長さが変わっても、枠の表が動かないように
+    if (p.scrollHeight <= p.clientHeight) p.style.overflow = 'hidden';
+    p.style.height = `${p.offsetHeight}px`;
+    dg.lift(d, src, `${v.no}<small>${esc(v.ini)}</small>`, 52, 44);
+    dg.redrawAfter();   // 選んでいた番号のボタンなどを、終わったあとに描き直す
+    return true;
+  },
+  move(d, x, y) {
+    const n = document.elementFromPoint(x, y);
+    const s = n?.closest('.v-meet .ms');
+    d.off = !!s?.dataset.off;
+    const to = s && !d.off ? s.dataset.v : n?.closest('.v-meet .palette') ? 'list' : null;
+    const t = to === d.from ? null : to;
+    if (t !== d.to || d.off !== d.was) { d.to = t; d.was = d.off; paintDrag(d); }
+    return true;
+  },
+  paint: paintDrag,
+  end() { paintDrag(null); const p = $('.v-meet .palette'); if (p) { p.style.height = ''; p.style.overflow = ''; } },
+  box: () => $('.v-meet .mbd'),
+  async drop(d) {
+    const x = MT.get(d.set);
+    if (!x || !d.to) {
+      if (d.off) toast('使わない枠です（枠をタップして「使う枠に戻す」と入れられます）', 4000);
+      return false;
+    }
+    const b = MT.board(x);
+    if (d.to === 'list') { await takeOut(x, d.key); return true; }
+    const y = slotOn(b, d.to);
+    if (!y || y.off || !stuOf(b, d.key)) return false;
+    await place(x, b, d.key, y);
+    return true;
+  },
+};
 
 // ---------- メモ ----------
 function openMemo(v) {
@@ -302,7 +386,7 @@ export async function onClick(act, b0) {
     }
     case 'mt-ok': remember(await MT.change(x, [[ui.sel.key, (r) => { if (r.ok) delete r.ok; else r.ok = 1; }]])); return true;
     case 'mt-out': {
-      remember(await MT.change(x, [[ui.sel.key, (r) => { delete r.date; delete r.s; delete r.ok; }]]));
+      await takeOut(x, ui.sel.key);
       ui.sel = null; return true;
     }
     case 'mt-off': {

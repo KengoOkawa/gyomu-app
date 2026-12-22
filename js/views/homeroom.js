@@ -151,7 +151,7 @@ function ttCard(c, d, ses) {
 // 授業・予定・やることはスケジュール帳と同じもの。タップの動きもスケジュール帳と同じ（授業へ移る・予定を直す・やることを完了）
 // full: 授業の内容（シラバスの回）まで出す（終礼）。朝礼は小テストだけ。出張・年休の時間の授業は、自習の印と課題
 function planRows(k, full) {
-  return P.itemsOn(k).map((it) => {
+  return P.itemsOn(k, true).map((it) => {
     if (it.type === 'lesson') {
       const ct = it.cancel ? null : S.contentAt(it.L, k, it.p);
       const sm = it.self ? it.self.task : full && ct ? ct.text : '';
