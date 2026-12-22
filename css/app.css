@@ -147,15 +147,55 @@ td.c, th.c { text-align: center; font-variant-numeric: tabular-nums; }
 .gnote.w { color: var(--warn); }
 .seatcell { border: 1px dashed var(--line); border-radius: 6px; }
 
-/* 朝礼・終礼: 縦は 帯・生徒・情報の段。横は 左に生徒、右に情報 */
-.v-hr { grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "strip" "stu" "zone"; }
-.v-hr .zone { grid-area: zone; display: grid; gap: 10px; min-height: 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1.1fr); grid-template-areas: "note col" "plan tt"; }
+/* 朝礼・終礼: 縦は 帯・生徒・情報の段。横は 左に生徒、右に情報
+   生徒のマスは小さめ（高さは main.js の small が決める）、情報の段に残りを全部使う */
+.v-hr { grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: "strip" "stu" "zone"; }
+.v-hr .zone { grid-area: zone; display: grid; gap: 10px; min-height: 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1.4fr); grid-template-areas: "note col" "plan tt"; }
 .v-hr .zone .c-note { grid-area: note; } .v-hr .zone .c-col { grid-area: col; } .v-hr .zone .c-plan { grid-area: plan; } .v-hr .zone .c-tt { grid-area: tt; }
 @media (min-aspect-ratio: 5/4) and (min-width: 820px) {
-  .v-hr { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "strip strip" "stu zone"; }
-  /* 右: 連絡事項と回収物を並べ、その下に予定、いちばん下に時間割（幅が要る） */
-  .v-hr .zone { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: repeat(3, minmax(0, 1fr)); grid-template-areas: "note col" "plan plan" "tt tt"; }
+  /* 左の列は 生徒の下に時間割、右の列は 連絡・回収物の下に予定 */
+  .v-hr { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1.2fr) minmax(0, 1fr); grid-template-areas: "strip strip strip" "stu note col" "tt plan plan"; }
+  .v-hr .zone { display: contents; }
+  /* 生徒が7行以上のとき（main.js の fit が付ける）は、左の列を全部生徒に使う */
+  .v-hr.many { grid-template-rows: auto minmax(0, 1fr) minmax(0, 1.2fr); grid-template-areas: "strip strip strip" "stu note col" "stu plan tt"; }
 }
+/* 横向きで高さが足りないとき（PCの低いウィンドウなど）も同じ */
+@media (min-aspect-ratio: 5/4) and (min-width: 820px) and (max-height: 740px) {
+  .v-hr { grid-template-rows: auto minmax(0, 1fr) minmax(0, 1.2fr); grid-template-areas: "strip strip strip" "stu note col" "stu plan tt"; }
+}
+/* 生徒のマス: 番号とイニシャルを横に並べて、低くても読めるように。種別の印は入らなければ次の行へ */
+.v-hr .st { flex-flow: row wrap; align-content: center; align-items: center; column-gap: 5px; }
+.v-hr .st .in { font-size: max(11px, calc(var(--fs, 20px) * .66)); }
+.v-hr .st .tg { font-size: 12px; }
+.v-hr .st .cl { top: auto; bottom: 1px; left: 3px; }
+.v-hr .st .bd { top: 2px; right: 2px; width: 9px; height: 9px; padding: 0; font-size: 0; border-radius: 50%; }   /* 要記入は丸印。言葉は上の帯に出ている */
+@media (max-width: 600px) {
+  .v-hr .st { column-gap: 2px; line-height: 1.1; }
+  .v-hr .st .no { font-size: 15px; }
+  .v-hr .st .in, .v-hr .st .tg { font-size: 11px; }
+  .v-hr .st .cl { font-size: 9px; bottom: 0; left: 2px; }
+}
+/* 情報の段の文字: 立ったままでも読めるように、ほかの画面より大きめ */
+.v-hr .zone .card > h3 { font-size: 17px; }
+.v-hr .zone .card > h3 .muted { font-size: 14px; }
+.v-hr .zone .sub, .v-hr .zone .c-plan .sub.dh { font-size: 15px; }
+.v-hr .zone .muted { font-size: 15px; }
+.v-hr .zone .note { font-size: 18px; }
+.v-hr .zone .note .wh { font-size: 13px; }
+.v-hr .zone .linkb { font-size: 16px; }
+.v-hr .zone .it { font-size: 18px; }
+.v-hr .zone .it .k { font-size: 13px; }
+.v-hr .zone .it .c, .v-hr .zone .it .un { font-size: 16px; }
+.v-hr .zone .dl { font-size: 18px; padding: 6px 0; }
+.v-hr .zone .dl .tt { font-size: 18px; }
+.v-hr .zone .dl .tm { font-size: 15px; width: 7.9em; }
+.v-hr .zone .dl .tx small, .v-hr .zone .dl .tt small { font-size: 15px; }
+.v-hr .zone .dl .tx small.mtl { font-size: 16px; }
+.v-hr .zone .dl em { font-size: 13px; }
+.v-hr .zone .dl i { font-size: 12px; }
+.v-hr .zone .ttrow span { font-size: 13px; padding: 4px 1px; }
+.v-hr .zone .ttrow span i, .v-hr .zone .ttrow span.ab em { font-size: 12px; }
+.v-hr .zone .chgl { font-size: 16px; margin: 3px 0; }
 /* スマホ（縦）: 下の段はスクロールして見る */
 @media (max-width: 600px) and (max-aspect-ratio: 5/4) {
   .v-hr .zone { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: none; grid-auto-rows: auto; overflow: auto; align-content: start; }
@@ -262,10 +302,10 @@ td.c, th.c { text-align: center; font-variant-numeric: tabular-nums; }
 .ph .who small { font: 400 14px var(--font-body); color: var(--muted); margin-left: 6px; }
 .ph .now { font-size: 14px; color: var(--muted); flex: 1; }
 .pb { flex: 1; min-height: 0; overflow: auto; padding: 8px 12px 10px; display: grid; gap: 8px; align-content: start; }
-.sbtns { display: grid; grid-template-columns: repeat(auto-fit, minmax(74px, 1fr)); gap: 6px; }
+.sbtns { display: grid; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); gap: 6px; }
 .sb { min-height: 52px; border-radius: 10px; border: 1.5px solid var(--sc, var(--line-strong)); background: var(--surface); color: var(--sc, var(--fg)); font-weight: 700; font-size: 17px; }
 .sb.on { background: var(--sc); color: var(--surface); }
-.sb.clr { --sc: var(--muted); font-weight: 400; font-size: 15px; }
+.sb.clr { --sc: var(--muted); font-weight: 400; font-size: 13px; padding: 0; white-space: nowrap; }
 .chips .lb { font-size: 13px; color: var(--muted); margin-right: 2px; }
 .chip.req { border-color: var(--warn); color: var(--warn); }
 .chip.pn { min-width: 52px; padding: 0 8px; }

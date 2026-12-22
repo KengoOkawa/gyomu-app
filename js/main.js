@@ -21,7 +21,7 @@ import { $, $$, md, todayK, fiscalYear, hm } from './util.js';
 import { toast, closeModal, ask, watchKeyboard } from './ui.js';
 import * as drag from './drag.js';
 
-export const VERSION = '0.9.6（2026-12-22）';
+export const VERSION = '0.9.7（2026-12-22）';
 const DEMO = new URLSearchParams(location.search).has('demo');
 const P = DEMO ? 'g7d.' : 'g7.';
 
@@ -77,14 +77,37 @@ function render() {
 }
 const el = () => $('#view');
 
+// 朝礼・終礼の縦向き: 生徒のマスは押せる大きさにとどめて、残りの高さを下の情報の段に回す
+// （生徒は押して種別を選ぶだけなので。横向きの大きさは app.css の段の割合で決まる）
+const WIDE = window.matchMedia('(min-aspect-ratio: 5/4) and (min-width: 820px)');   // app.css の横向きの条件と同じ
+function small(g) {
+  const w = g.getBoundingClientRect().width;
+  if (!w) return;
+  const seat = g.classList.contains('seat');
+  const c = seat ? +g.dataset.c : w >= 560 ? 10 : Math.max(5, Math.floor((w + 6) / 58));   // 一覧は10人ずつ（1〜10・11〜20…）
+  const rows = seat ? +g.dataset.r : Math.ceil(g.children.length / c);
+  const h = Math.min(44, ($('main').clientHeight * 0.42) / rows);
+  if (!seat) {
+    g.style.gridTemplateColumns = `repeat(${c},minmax(0,1fr))`;
+    g.style.gridTemplateRows = `repeat(${rows},minmax(0,1fr))`;
+  }
+  g.style.flex = 'none';
+  g.style.height = `${rows * h + (rows - 1) * (seat ? 5 : 6)}px`;
+  g.style.setProperty('--fs', `${Math.max(14, Math.min(20, h * 0.46, (w / c) * 0.32))}px`);
+}
 // 生徒のマスの大きさを、画面に収まるように決める（試作と同じ）
 function fit() {
+  const hrv = ui.view === 'hr';
+  if (hrv && !WIDE.matches) { $$('#view .grid').forEach(small); hr.placePanel(); return; }
+  const hg = hrv && $('#view .grid');
+  if (hg) $('#view').classList.toggle('many', (hg.classList.contains('seat') ? +hg.dataset.r : hg.children.length / 5) > 6);   // 7行以上は左の列を全部生徒に使う（app.css）
   for (const g of $$('#view .grid.list')) {
     const n = g.children.length;
+    if (hrv) { g.style.flex = ''; g.style.height = ''; }
     const r = g.getBoundingClientRect();
     if (!r.width || !r.height || !n) continue;
     let best = null;
-    for (let c = 4; c <= 10; c++) {
+    for (let c = hrv ? 5 : 4; c <= (hrv ? 5 : 10); c++) {   // 朝礼・終礼の横向きは5人ずつ
       const rows = Math.ceil(n / c);
       const cw = (r.width - (c - 1) * 6) / c;
       const ch = (r.height - (rows - 1) * 6) / rows;
@@ -93,12 +116,14 @@ function fit() {
     }
     g.style.gridTemplateColumns = `repeat(${best.c},minmax(0,1fr))`;
     g.style.gridTemplateRows = `repeat(${best.rows},minmax(0,1fr))`;
-    g.style.setProperty('--fs', Math.max(14, Math.min(28, best.s * 0.34)) + 'px');
+    const ch = (r.height - (best.rows - 1) * 6) / best.rows;
+    g.style.setProperty('--fs', (hrv ? Math.max(14, Math.min(22, ch * 0.46, (r.width / best.c) * 0.3)) : Math.max(14, Math.min(28, best.s * 0.34))) + 'px');
   }
   for (const g of $$('#view .grid.seat')) {
+    if (hrv) { g.style.flex = ''; g.style.height = ''; }
     const r = g.getBoundingClientRect();
     const s = Math.min(r.width / +g.dataset.c, r.height / +g.dataset.r);
-    g.style.setProperty('--fs', Math.max(12, Math.min(24, s * 0.32)) + 'px');
+    g.style.setProperty('--fs', (hrv ? Math.max(13, Math.min(22, (r.height / +g.dataset.r) * 0.42, (r.width / +g.dataset.c) * 0.28)) : Math.max(12, Math.min(24, s * 0.32))) + 'px');
   }
   hr.placePanel();
 }

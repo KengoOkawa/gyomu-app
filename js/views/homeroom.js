@@ -238,11 +238,24 @@ export function placePanel() {
   const z = $('#view .zone');
   if (!z) return;
   const m = $('main').getBoundingClientRect();
-  const r = z.getBoundingClientRect();
-  const h = Math.max(r.height, Math.min(360, m.height * 0.6));
+  let r = z.getBoundingClientRect();
+  if (!r.width) {   // 横向きは情報のカードが左右の列に分かれている（zone 自体は大きさを持たない）。右の列に重ねる
+    const a = $('.c-note', z).getBoundingClientRect();
+    const b = $('.c-plan', z).getBoundingClientRect();
+    const e = $('.c-col', z).getBoundingClientRect();
+    r = { left: a.left, top: a.top, bottom: b.bottom, width: e.right - a.left, height: b.bottom - a.top };
+  }
+  let h = Math.max(r.height, Math.min(360, m.height * 0.6));
+  let top = r.bottom - m.top - h;
   p.style.left = `${r.left - m.left}px`;
   p.style.width = `${r.width}px`;
-  p.style.top = `${r.bottom - m.top - h}px`;
+  // 朝礼・終礼は情報の段が広いので、シートは中身の高さだけにして、生徒のすぐ下（横向きは右上）から出す。残りの情報は見えたまま
+  if ($('#view.v-hr') && r.height > 360) {
+    p.style.height = 'auto';
+    h = Math.min(r.height, Math.max(200, p.offsetHeight));
+    top = r.top - m.top;
+  }
+  p.style.top = `${top}px`;
   p.style.height = `${h}px`;
 }
 
