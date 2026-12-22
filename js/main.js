@@ -20,7 +20,7 @@ import * as mt from './views/meetings.js';
 import { $, $$, md, todayK, fiscalYear, hm } from './util.js';
 import { toast, closeModal, ask, watchKeyboard } from './ui.js';
 
-export const VERSION = '0.9.3（2026-12-22）';
+export const VERSION = '0.9.4（2026-12-22）';
 const DEMO = new URLSearchParams(location.search).has('demo');
 const P = DEMO ? 'g7d.' : 'g7.';
 

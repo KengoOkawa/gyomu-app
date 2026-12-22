@@ -89,13 +89,17 @@ const student = (c, clsId, no, day) => {
   return { key, cls: clsId, no, ini: initial(key), st: status(key, day), grp: group(c, no) };
 };
 
+// 組の番号の並び。ふつうは 1〜人数。1から順でない組（選択の生徒だけの組など）は、nos に番号を並べて持つ
+export const nosOf = (c) => (c?.nos?.length ? c.nos : Array.from({ length: c?.n || 0 }, (_, i) => i + 1));
+export const sortNos = (nos) => [...new Set(nos)].sort((a, b) => a - b);
+// 番号の並びを、組の記録に入れる形にする（1から順なら nos は持たない）
+export const packNos = (list) => { const nos = sortNos(list); return { n: nos.length, nos: nos.every((v, i) => v === i + 1) ? null : nos }; };
+
 // 組の全員（人数が未設定の組＝選択の生徒しか分からない組は、空になる）
 export function students(clsId, day) {
   const c = cls(clsId);
   if (!c) return [];
-  const out = [];
-  for (let no = 1; no <= (c.n || 0); no++) out.push(student(c, clsId, no, day));
-  return out;
+  return nosOf(c).map((no) => student(c, clsId, no, day));
 }
 export const active = (list) => list.filter((s) => s.st === 'in');
 

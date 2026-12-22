@@ -84,6 +84,18 @@ export async function remove(f, id, by) {
   emit(f);
 }
 
+// 書き直しと、いらなくなった id を消すのを、1回の保存でまとめてする（番号の変更で、記録を新しい id へ移すとき）
+export async function change(f, puts, dels, by) {
+  const ids = new Set(puts.map((r) => r.id));
+  const mark = (id) => ({ u: nextU(bucket(f).get(id)?.u), by: by || deviceId });
+  const recs = puts.map(({ d, u, by: _b, ...r }) => ({ ...r, ...mark(r.id) }));
+  for (const id of dels) if (!ids.has(id) && get(f, id)) recs.push({ id, d: 1, ...mark(id) });
+  if (!recs.length) return;
+  await save(f, recs);
+  await touch(f);
+  emit(f);
+}
+
 // 同期で受け取った記録（u はそのまま）
 export async function applyRemote(f, recs) {
   if (!recs.length) return;

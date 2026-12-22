@@ -38,7 +38,7 @@ export function render(el) {
   </div></section>
 
   <section class="card"><h3>組<span class="muted">名簿の画面で直せます</span></h3><div class="body">
-    ${cs.length ? `<table><thead><tr><th>組</th><th class="c">人数</th><th>A・B</th><th>担任</th></tr></thead><tbody>${cs.map((c) => `<tr><td>${esc(c.name)}</td><td class="c">${c.n || '—'}</td><td>${c.groupA ? `A 1〜${c.groupA}・B ${c.groupA + 1}〜${c.n || ''}` : '—'}</td><td>${c.hr ? '担任' : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="muted" style="margin:0">まだありません</p>'}
+    ${cs.length ? `<table><thead><tr><th>組</th><th class="c">人数</th><th>A・B</th><th>担任</th></tr></thead><tbody>${cs.map((c) => `<tr><td>${esc(c.name)}</td><td class="c">${c.n || '—'}${c.nos ? `<br><span class="muted" style="font-size:12px">${c.nos.join('・')}番</span>` : ''}</td><td>${!c.groupA ? '—' : c.nos ? `A は ${c.groupA}番まで` : `A 1〜${c.groupA}・B ${c.groupA + 1}〜${c.n || ''}`}</td><td>${c.hr ? '担任' : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="muted" style="margin:0">まだありません</p>'}
   </div></section>
 
   <section class="card"><h3>担当授業<span class="muted">今はアビーの受け取り箱から入れます</span></h3><div class="body">
