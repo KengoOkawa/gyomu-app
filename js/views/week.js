@@ -5,6 +5,7 @@
 // 1〜7限は「◯限」、それ以外（8限・時刻指定）は時刻で出す。やることの完了は確認を挟む。
 // 日付の見出しをタップすると、年間スケジュールのその日（行事・時程）を開く。
 
+import * as store from '../store.js';
 import * as M from '../model.js';
 import * as C from '../calendar.js';
 import * as P from '../plans.js';
@@ -26,6 +27,11 @@ const setMon = (v) => { ui.mon = v; sessionStorage.setItem('g7.wkmon', v); };
 const short = (k) => md(k).replace(/\(.\)$/, '');
 const days = () => [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(mon(), i));
 
+// 年間スケジュールから、自分の年休・出張を入れる。calId: そこに書いてあった予定（足したら、そちらは消して移す）
+export function openAway({ t = '', date, to = '', calId = null }) {
+  ui.f = { ...formOf(null, date, ''), t, away: '年休', to, calId };
+  openForm();
+}
 // ほかの画面から、その日の週を開く
 export const showDay = (k) => { setMon(C.weekStart(k)); ui.day = k; };
 
@@ -162,7 +168,7 @@ function readForm() {
 function openForm() {
   const f = ui.f;
   const wd = isDateK(f.date) ? WD[D(f.date).getDay()] : '';
-  modal(f.id ? '予定を直す' : '予定を足す', `<div class="form">
+  modal(f.id ? '予定を直す' : '予定を足す', `<div class="form">${f.calId ? '<p class="muted" style="margin:0;font-size:13px">足すと、年間スケジュールに書いてあった分は消えて、こちらに移ります。</p>' : ''}
     <div class="chips"><span class="lb">種類</span>${['', ...AW.KINDS].map((x) => `<button class="chip ${f.away === x ? 'on' : ''}" data-act="w-fk" data-v="${x}" aria-pressed="${f.away === x}">${x === '不在' ? 'ほかの不在' : x === '年休' ? '年休（有休）' : x || 'ふつうの予定'}</button>`).join('')}</div>
     <input class="inp" id="w-t" placeholder="${f.away ? '内容（例 研究会・引率。空でもよい）' : '内容（例 学年会・部活・面談）'}" value="${esc(f.t)}">
     <div class="chips"><span class="lb">${f.rep ? 'はじめの日' : '日付'}</span><input class="inp" type="date" id="w-d" value="${esc(f.date)}" style="flex:0 1 11em">${f.away ? `<span>〜</span><input class="inp" type="date" id="w-to" value="${esc(f.to)}" style="flex:0 1 11em" aria-label="最後の日"><span class="muted" style="font-size:13px">1日だけなら空</span>` : ''}</div>
@@ -211,6 +217,7 @@ async function save() {
     if (sk.length) r.skip = sk;
   } else r.date = f.date;
   await P.savePlan(r);
+  if (f.calId) await store.remove(M.F.cal(), f.calId);
   toast(f.id ? '直しました' : '足しました');
   return r;
 }
