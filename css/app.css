@@ -8,6 +8,7 @@
   --warn: #9A5B00; --warn-soft: #FFF3DD; --danger: #B42318; --danger-soft: #FDEDEB; --ok: #2E7A4E; --ok-soft: #E6F4EC;
   --sus: #6B4FA0; --sus-soft: #F1ECFA; --off: #1F6FB2; --off-soft: #E6F0FA; --sp: #0B7A6E; --sp-soft: #E3F5F2; --un: #475467; --un-soft: #E9ECF1;
   --c-chem: #12806A; --c-earth: #8A5A2B; --c-phys: #4656A8; --c-bio: #A23B72;
+  --today: #EDF8FE;
   --hatch: #EEF0F3; --scrim: rgba(15, 20, 30, .38);
   --font-display: "Hiragino Sans", "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", sans-serif;
   --font-body: "Hiragino Sans", "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", sans-serif;
@@ -22,6 +23,7 @@
     --warn: #E3A341; --warn-soft: #2D2414; --danger: #F07167; --danger-soft: #341C1B; --ok: #5CC48A; --ok-soft: #17291F;
     --sus: #B49DE8; --sus-soft: #2A2238; --off: #7DB8EA; --off-soft: #16263A; --sp: #4FC9B8; --sp-soft: #14302C; --un: #AAB2C0; --un-soft: #262B33;
     --c-chem: #3FBF9F; --c-earth: #C9965F; --c-phys: #8D9BEA; --c-bio: #E27BB0;
+    --today: #152633;
     --hatch: #1F242D; --scrim: rgba(0, 0, 0, .55);
     color-scheme: dark;
   }
@@ -465,7 +467,8 @@ table.prog tr.now td { background: var(--accent-soft); }
 table.prog td { font-size: 14px; }
 
 /* ---------- スケジュール帳（週） ---------- */
-.wk { display: grid; grid-template-columns: 44px repeat(5, minmax(0, 1fr)); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; flex: none; }
+/* 今日の列だけ広くする（--cols は week.js が今日の位置に合わせて渡す。広さの倍率 --tw は縦と横で変える） */
+.wk { --tw: 1.4fr; display: grid; grid-template-columns: 44px var(--cols, repeat(5, minmax(0, 1fr))); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; flex: none; }
 .wk > * { border-left: 1px solid var(--line); border-top: 1px solid var(--line); min-width: 0; }
 .wk > .w0 { border-left: 0; }
 .wk > .hd { border-top: 0; }
@@ -475,11 +478,14 @@ table.prog td { font-size: 14px; }
 .wc.off { background: repeating-linear-gradient(-45deg, var(--bg) 0 6px, transparent 6px 12px); }
 /* 年休で休む時間: 休みの日と同じ斜線を、年休の色で */
 .wc.rest, .wdh.rest { background: repeating-linear-gradient(-45deg, var(--sus-soft) 0 6px, transparent 6px 12px); }
-.wc.td, .wdh.td { background-color: var(--accent-soft); }
+.wc.td, .wdh.td, .wwe.td { background-color: var(--today); }
 .wdh { border: 0; background: var(--surface); text-align: left; padding: 4px 5px; display: flex; flex-wrap: wrap; gap: 3px; align-items: center; align-content: flex-start; min-height: 40px; color: var(--fg); }
 .wdh .d { font-size: 13px; color: var(--muted); margin-right: 2px; white-space: nowrap; }
 .wdh .d b { font-size: 17px; color: var(--fg); margin-right: 2px; }
 .wdh.off .d b { color: var(--muted); }
+/* 日ごとの縦の線を、日付の見出しまで通す（.wdh の border: 0 より優先させる） */
+.wk > .wdh { border-left: 1px solid var(--line); }
+.wdh.td .d, .wdh.td .d b { color: var(--accent); font-weight: 700; }
 .wt { font-size: 11px; line-height: 1.5; border-radius: 4px; padding: 0 4px; background: var(--bg); color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wt.hol, .wt.off { color: var(--danger); }
 .wt.exam { color: var(--warn); background: var(--warn-soft); }
@@ -497,6 +503,10 @@ table.prog td { font-size: 14px; }
 /* いない予定の種類の印（年休は紫、出張・不在はオレンジ） */
 .awk { display: inline-block; font-size: 11px; font-weight: 700; line-height: 1.5; border-radius: 4px; padding: 0 6px; margin-right: 5px; color: var(--on-accent); background: var(--warn); }
 .awk.rest { background: var(--sus); }
+/* 今日の列: 地の水色と混ざらないように、授業と予定は白地にして字を少し大きく（年休・出張の色はそのまま） */
+.wc.td .wi, .wwe.td .wi { font-size: 14px; }
+.wc.td .wi:not(.aw):not(.rest), .wwe.td .wi:not(.aw):not(.rest) { background: var(--surface); }
+.wc.td .wi small, .wwe.td .wi small { font-size: 12px; }
 .wi.cx { text-decoration: line-through; color: var(--muted); }
 .wi small { font-size: 11px; color: var(--muted); margin-right: 3px; font-variant-numeric: tabular-nums; }
 .wi i, .wrow i { font-style: normal; font-size: 10px; color: var(--muted); margin-left: 3px; }
@@ -525,6 +535,11 @@ table.prog td { font-size: 14px; }
 .wrow.rest { background: var(--sus-soft); }
 .wrow.rest .tx { --col: var(--sus); }
 .wrow.cx .tx { text-decoration: line-through; color: var(--muted); }
+/* 横向き: スケジュール帳だけ画面の幅を広く使い、増えた分はおもに今日の列へ */
+@media (min-aspect-ratio: 5/4) and (min-width: 820px) {
+  .page.wkpage { padding-left: max(0px, calc((100% - 1160px) / 2)); padding-right: max(0px, calc((100% - 1160px) / 2)); }
+  .wk { --tw: 1.9fr; }
+}
 @media (max-width: 600px) { .wk, .wkend { display: none; } .wday { display: flex; } }
 /* やること */
 .wtodo .body { overflow: visible; }

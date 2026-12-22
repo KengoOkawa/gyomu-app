@@ -102,15 +102,17 @@ export function render(el) {
       g += `<div class="wc ${k === today ? 'td' : ''} ${P.anySchool(k) ? '' : 'off'} ${AW.restAt(k, r, aws) ? 'rest' : ''}" data-act="w-add" data-v="${k}|${r}">${its.map((it) => chip(k, it, false)).join('')}</div>`;
     }
   }
-  const weekend = ds.slice(5).map((k) => `<div class="wwe">${dayHead(k)}<div class="wl">${items[k].map((it) => chip(k, it, true)).join('') || '<span class="muted" style="font-size:13px">予定なし</span>'}</div><button class="wadd" data-act="w-add" data-v="${k}|">＋予定</button></div>`).join('');
+  const weekend = ds.slice(5).map((k) => `<div class="wwe ${k === today ? 'td' : ''}">${dayHead(k)}<div class="wl">${items[k].map((it) => chip(k, it, true)).join('') || '<span class="muted" style="font-size:13px">予定なし</span>'}</div><button class="wadd" data-act="w-add" data-v="${k}|">＋予定</button></div>`).join('');
 
   // 1日ずつ（スマホの幅）
   const sel = ds.includes(ui.day) ? ui.day : ds.includes(today) ? today : ds[0];
   const pick = ds.map((k) => { const rest = AW.restAllDay(k, aws); return `<button class="${k === sel ? 'on' : ''} ${k === today ? 'td' : ''} ${P.anySchool(k) ? '' : 'off'} ${rest ? 'rest' : ''}" data-act="w-pick" data-v="${k}" aria-pressed="${k === sel}"><b>${D(k).getDate()}</b><span>${WD[D(k).getDay()]}${rest ? '・休' : ''}</span></button>`; }).join('');
   const dayList = items[sel].map((it) => row(sel, it)).join('') || `<p class="muted" style="margin:6px 0;font-size:14px">${P.anySchool(sel) ? '授業も予定もありません' : '休みの日です。予定はありません'}</p>`;
 
-  el.innerHTML = `<div class="page">
-    <div class="wk">${g}</div>
+  // 今日の列だけ広く（倍率は app.css の --tw）。今日がこの週の月〜金に無ければ、5日とも同じ幅
+  const cols = wkd.map((k) => `minmax(0, ${k === today ? 'var(--tw)' : '1fr'})`).join(' ');
+  el.innerHTML = `<div class="page wkpage">
+    <div class="wk" style="--cols:${cols}">${g}</div>
     <div class="wkend">${weekend}</div>
     <div class="wday"><div class="wpick" role="group" aria-label="曜日">${pick}</div>
       <section class="card"><h3><button class="linkb" data-act="w-day" data-v="${sel}">${md(sel)}</button><span class="wtags">${tags(sel, true)}</span></h3>
