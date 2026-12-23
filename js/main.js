@@ -18,10 +18,10 @@ import * as wk from './views/week.js';
 import * as aw from './views/away.js';
 import * as mt from './views/meetings.js';
 import { $, $$, md, todayK, fiscalYear, hm } from './util.js';
-import { toast, closeModal, ask, watchKeyboard } from './ui.js';
+import { toast, closeModal, ask, modalOpen, watchKeyboard } from './ui.js';
 import * as drag from './drag.js';
+import * as upd from './update.js';
 
-export const VERSION = '0.9.10（2026-12-23）';
 const DEMO = new URLSearchParams(location.search).has('demo');
 const P = DEMO ? 'g7d.' : 'g7.';
 
@@ -45,16 +45,25 @@ function renderHead() {
   $$('nav.tabs button[data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === ui.view));
 }
 
+// 新しい版のお知らせ（右上）。幅の狭い画面では同期の印と入れ替える（app.css）
+function renderNew() {
+  const b = $('#newver');
+  b.hidden = !upd.state.latest;
+  b.disabled = upd.state.busy;
+  b.innerHTML = upd.state.busy ? '更新中…' : '<span class="l">新しい版があります</span><span class="m">新しい版</span>';
+}
+
 function renderPill() {
   const s = sync.state;
   const pill = $('#pill');
   const map = {
-    demo: ['お試し', 'demo'], idle: ['確認中', ''], syncing: ['同期中…', ''], ok: [`同期 ${s.at ? hm(s.at) : ''}`, 'ok'],
+    demo: ['お試し', 'demo'], idle: ['確認中', ''], syncing: ['同期中…', ''], ok: [`<span class="pl">同期 </span>${s.at ? hm(s.at) : ''}`, 'ok'],
     offline: ['オフライン', 'warn'], signin: ['要サインイン', 'warn'], error: ['同期できません', 'ng'],
   };
   const [t, c] = map[s.mode] || [s.mode, ''];
-  pill.textContent = t;
+  pill.innerHTML = t;   // 決まった言葉と時刻だけ（小さい画面では「同期」を省いて、帯が2段にならないように）
   pill.className = `pill ${c}`;
+  $('#newver').classList.toggle('low', c === 'warn' || c === 'ng');
 }
 
 function view() {
@@ -146,7 +155,10 @@ async function onClick(ev) {
       case 'g-sync': sync.request(); return;
       case 'g-signin': await auth.signIn(); return;
       case 'g-pin': lock.show({ change: true }); return;
-      case 'g-reload': location.replace(`${location.pathname}?v=${Date.now()}${DEMO ? '&demo' : ''}`); return;
+      case 'update': case 'g-reload':
+        if (!navigator.onLine) { toast('電波がないので、いまは更新できません'); return; }
+        toast('新しい版を読み込んでいます…', 20000);
+        await upd.apply(); return;
       case 'g-persist': {
         const ok = navigator.storage?.persist ? await navigator.storage.persist() : false;
         settings.setEnv({ persisted: ok });
@@ -258,7 +270,7 @@ async function boot() {
     }
     if (auth.lastError) toast(auth.explain(auth.lastError), 8000);
   }
-  settings.setEnv({ demo: DEMO, version: VERSION, signedIn, persisted: navigator.storage?.persisted ? await navigator.storage.persisted() : null });
+  settings.setEnv({ demo: DEMO, version: `${upd.VERSION}（${upd.DATE}）`, signedIn, persisted: navigator.storage?.persisted ? await navigator.storage.persisted() : null });
 
   lock.init(P, { gate: lockGate, signIn: () => auth.signIn(), hint: DEMO ? `お試しの最初のパスコードは ${demo.DEMO_PIN}` : '', onUnlock: () => render() });
   $('#boot').remove();
@@ -279,9 +291,22 @@ async function boot() {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { render(); sync.request(); } });   // 日付や朝・終が変わっていることがある
   setInterval(() => { if (document.visibilityState === 'visible') sync.request(); }, 2 * 60 * 1000);
 
+  const was = upd.init({
+    prefix: P,
+    onChange: () => { renderNew(); if (ui.view === 'set' && !modalOpen()) render(); },
+    // 自動で切り替えてよいか: 何か開いていたり、書いている途中だったりしたら切り替えない
+    canAuto: () => !modalOpen() && !document.querySelector('#panel.on') && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || ''),
+    isSyncing: () => sync.state.mode === 'syncing',
+  });
+  if (was === 'done') toast(`新しい版（${upd.VERSION}）に更新しました`, 4000);
+  if (was === 'same') toast('新しい版をまだ読み込めませんでした。少し待ってから、もう一度試してください', 5000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') upd.check(true); });
+  setInterval(() => { if (document.visibilityState === 'visible') upd.check(); }, 10 * 60 * 1000);
+
   render();
   if (lock.needed()) lock.show();
   sync.request();
+  upd.check(true);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { /* 開けないときはネットから読むだけ */ });
 }
 

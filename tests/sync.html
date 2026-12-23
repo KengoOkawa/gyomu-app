@@ -8,6 +8,7 @@ import * as M from '../js/model.js';
 import * as sync from '../js/sync.js';
 import * as inbox from '../js/inbox.js';
 import * as demo from '../js/demo.js';
+import * as upd from '../js/update.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const drive = new Map();      // id → {id, name, parent, folder, content, eTag}
@@ -29,6 +30,7 @@ function rawPut(path, content) {   // 別の端末が書いたことにする
 }
 const readJson = (path) => JSON.parse(findPath('ROOT', path.split('/')).content);
 
+const realFetch = window.fetch.bind(window);
 window.fetch = async (url, opt = {}) => {
   const method = opt.method || 'GET';
   calls++;
@@ -217,6 +219,23 @@ check('13 本人が直したもの・消したもの・base の無いものは�
 bx = await box('014_bad.json', [{ file: PL, base: { 'q-b': 1 }, delete: ['q-b'], put: [
   { id: 'z-1', t: '日付なし' }, { id: 'z-2', t: '無い日', date: '2027-02-30' }, { id: 'z-3', t: '年度の外', date: '2027-04-01' }, { id: 'z-4', t: '時刻', date: '2027-01-15', s: '25:00' }, { id: 'z-5', t: '曜日', rep: 'w', w: 1, from: '2027-01-15' }, { id: 'z-6', date: '2027-01-15' }, { id: 'z-7', t: '毎週', rep: 'w', w: 5, from: '2027-01-15', s: '9:00', e: '10:00' }] }, { file: TD, put: [{ id: 'z-8', t: '期限', due: '1/15' }] }]);
 check('13 形のおかしい予定・やることは入れない', [1, 2, 3, 4, 5, 6].every((i) => !store.get(PL, 'z-' + i)) && store.get(PL, 'z-7')?.s === '09:00' && !store.get(TD, 'z-8') && !!store.get(PL, 'q-b') && bx.lines.filter((l) => /入れませんでした/.test(l)).length === 7 && bx.x.mode === 'ok', JSON.stringify(bx.lines));
+
+// 14. 新しい版が要るものは、古い版では受け取らずに残す。版の比べ方
+rawPut('inbox/015_new.json', JSON.stringify({ format: 1, needs: '99.0.0', title: '新しい版用', changes: [{ file: '2026/mada', put: [{ id: 'n-1' }] }] }));
+rawPut('inbox/016_ok.json', JSON.stringify({ format: 1, needs: upd.VERSION, title: '今の版用', changes: [{ file: PL, put: [{ id: 'n-2', t: '今の版', date: '2027-01-15' }] }] }));
+rawPut('inbox/017_ng.json', JSON.stringify({ format: 1, needs: 'x', title: 'おかしい', changes: [{ file: PL, put: [{ id: 'n-3', t: 'おかしい', date: '2027-01-15' }] }] }));
+r = await run();
+const left = () => kids(ib.id).map((k) => k.name).join();
+check('14 新しい版が要るものは触らずに残し、ほかは取り込む', left() === '015_new.json' && !inbox.log().some((l) => l.file === '015_new.json') && !!store.get(PL, 'n-2') && !store.get(PL, 'n-3') && inbox.log().some((l) => l.file === '017_ng.json' && l.error) && r.mode === 'ok' && /新しい版/.test(r.msg), JSON.stringify(r));
+r = await run();
+check('14 残したものを、同期のたびに読み直さない', left() === '015_new.json' && r.gets === 0 && r.puts === 0 && /新しい版/.test(r.msg), JSON.stringify(r));
+rawPut('inbox/015_new.json', JSON.stringify({ format: 1, needs: '0.0.1', title: '新しい版用', changes: [{ file: PL, put: [{ id: 'n-1', t: '入った', date: '2027-01-15' }] }] }));
+r = await run();
+check('14 受け取れるようになったら取り込む', left() === '' && !!store.get(PL, 'n-1') && !r.msg, JSON.stringify(r));
+const jd = (version, must, now) => { const x = upd.judge({ version, must }, now); return x.latest + (x.must ? '!' : ''); };
+check('14 版の比べ方', upd.older('0.9.9', '0.9.10') && !upd.older('0.10.0', '0.9.11') && !upd.older('1.0.0', '1.0.0') && jd('0.9.12', '0.0.0', '0.9.11') === '0.9.12' && jd('0.9.12', '0.9.12', '0.9.11') === '0.9.12!' && jd('0.9.13', '0.9.11', '0.9.11') === '0.9.13' && jd('0.9.11', '0.9.11', '0.9.11') === '' && jd('0.9.10', '0.9.12', '0.9.11') === '' && jd('x', '9.9.9', '0.9.11') === '' && upd.judge(null).latest === '');
+const vj = await (await realFetch('../version.json', { cache: 'no-store' })).json();
+check('14 version.json とアプリの版がそろっている', vj.version === upd.VERSION && upd.isVersion(vj.must) && !upd.older(vj.version, vj.must), JSON.stringify(vj));
 
 // 12. 返事が来ない → 上限の時間で打ち切り、「同期中」のままにしない
 sync.configure({ timeout: 300 });

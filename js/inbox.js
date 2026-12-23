@@ -2,7 +2,7 @@
 // アビーはアプリのデータファイルを直接書き換えず、OneDrive のアプリ専用フォルダの inbox/ に変更のファイルを置く。
 // 形式: { "format": 1, "title": "…", "note": "…",
 //         "changes": [ { "file": "2026/classes", "put": [ {"id": "…", …} ], "delete": ["id", …] } ],
-//         "passcodeReset": false }
+//         "passcodeReset": false, "needs": "0.9.11" }   needs（無くてもよい）: この版以上のアプリだけが受け取る（sync.js）
 // put は記録を丸ごと置き換える。イニシャルのファイルには書けない。common/ で書けるのは「やること」だけ（パスコードは passcodeReset だけ）。
 // スケジュール帳の予定（<年度>/plans）と、やること（common/todos）は本人も画面で直すので、上書きしないように守る:
 //   直す・消すときは、アビーが読んだときの最終更新を base に付ける: { "file": "2026/plans", "put": […], "delete": […], "base": { "id": u } }

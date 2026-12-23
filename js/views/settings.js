@@ -4,6 +4,7 @@ import * as store from '../store.js';
 import * as M from '../model.js';
 import * as sync from '../sync.js';
 import * as inbox from '../inbox.js';
+import * as upd from '../update.js';
 import * as S from '../syllabus.js';
 import { $, esc, md, stamp, slotLabel, todayK } from '../util.js';
 import { modal, closeModal, toast } from '../ui.js';
@@ -59,7 +60,7 @@ export function render(el) {
   </div></section>
 
   <section class="card"><h3>この端末</h3><div class="body">
-    <p class="kv">版 ${esc(env.version)}　<button class="btn sm" data-act="g-reload">最新の版を読み込む</button></p>
+    <p class="kv">版 ${esc(env.version)}${upd.state.latest ? `　<b>新しい版（${esc(upd.state.latest)}）があります</b>` : ''}　<button class="btn sm ${upd.state.latest ? 'pri' : ''}" data-act="g-reload" ${upd.state.busy ? 'disabled' : ''}>最新の版を読み込む</button></p>
     <p class="kv">端末の中の保存: ${env.persisted === true ? 'ブラウザに消さないよう頼んであります' : env.persisted === false ? 'ブラウザが容量不足のときに消すことがあります（データの元はOneDriveにあるので心配はいりません）' : '—'}
       ${env.persisted === false ? '<button class="btn sm" data-act="g-persist">消さないよう頼む</button>' : ''}</p>
     ${env.demo ? `<p class="kv">お試しモードです。架空のデータで、OneDriveには保存しません。<button class="btn sm" data-act="g-demoreset">お試しのデータを最初に戻す</button></p>` : '<p class="muted" style="margin:0;font-size:13px">お試しモード（架空のデータ）は、アドレスの最後に ?demo を付けて開きます。</p>'}

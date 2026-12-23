@@ -10,6 +10,7 @@ import * as auth from './auth.js';
 import * as inbox from './inbox.js';
 import { idb } from './db.js';
 import { sleep } from './util.js';
+import { VERSION, older, isVersion } from './update.js';
 
 const GRAPH = 'https://graph.microsoft.com/v1.0';
 export const state = { mode: 'idle', at: 0, msg: '', firstDone: false, imported: 0 };
@@ -21,6 +22,7 @@ let root = null;
 const folders = new Map();
 // auth はサインインの部品。動作確認では偽物に差し替えられる
 let cfg = { demo: false, fileList: () => [], auth, timeout: 30000 };
+const tooNew = new Map();   // 受け取り箱のファイル（id＋版の印）→ 要る版。この版では受け取れないと分かったものを、同期のたびに読み直さない
 let step = '';   // いましていること（止まったときに「どこで」を出す）
 
 // 返事が来ないまま待ち続けないように、時間の上限を付けて通信する
@@ -197,15 +199,21 @@ async function syncFile(f, listed) {
 async function processInbox() {
   step = '受け取り箱を見る';
   const items = (await listFolder('inbox')).filter((x) => x.file && x.name.toLowerCase().endsWith('.json')).sort((a, b) => a.name.localeCompare(b.name));
-  let n = 0, moveFail = 0;
+  let n = 0, moveFail = 0, wait = 0;
   for (const it of items) {
     const logId = it.id;
+    if (tooNew.has(it.id + it.eTag)) { wait++; continue; }
     if (!store.get('common/inboxlog', logId)) {
       step = `受け取り箱の「${it.name}」を読む`;
       let data = null, bad = null;
       try { data = await download(it); } catch (e) {
         if (isNet(e)) throw e;            // 電波のせい → 取り込まずに残し、次の同期でもう一度
         bad = e;
+      }
+      // needs: この版以上のアプリで受け取ること。古い版なら触らずに残し、新しい版の端末に任せる（読めずに捨てないように）
+      if (!bad && data?.needs !== undefined) {
+        if (!isVersion(data.needs)) bad = new Error('needs（要る版）の形が違います');
+        else if (older(VERSION, data.needs)) { tooNew.set(it.id + it.eTag, data.needs); wait++; continue; }
       }
       try {
         if (bad) throw bad;
@@ -231,7 +239,7 @@ async function processInbox() {
       await inbox.noteMove(logId, errText(e));
     }
   }
-  return { n, moveFail };
+  return { n, moveFail, wait };
 }
 
 async function runOnce() {
@@ -253,9 +261,10 @@ async function runOnce() {
       for (const f of new Set([...names, ...remote.keys()])) await syncFile(f, remote.get(f) || null);
     };
     await all();
-    const { n, moveFail } = await processInbox();
+    const { n, moveFail, wait } = await processInbox();
     if (n || moveFail) await all();     // 取り込んだ分（と片付けの記録）をすぐOneDriveへ
-    const msg = moveFail ? '受け取り箱のファイルを片付けられませんでした（中身は取り込み済み。次の同期でもう一度片付けます）' : '';
+    const msg = moveFail ? '受け取り箱のファイルを片付けられませんでした（中身は取り込み済み。次の同期でもう一度片付けます）'
+      : wait ? 'アビーからのデータのうち、新しい版でないと受け取れないものが残っています。アプリを更新すると入ります' : '';
     setState({ mode: 'ok', at: Date.now(), msg, firstDone: true, imported: state.imported + n });
   } catch (e) {
     const where = step ? `（${step}ところで${e && e.timeout ? '。30秒待っても返事が来ませんでした' : ''}）` : '';

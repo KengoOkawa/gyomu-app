@@ -2,10 +2,10 @@
 // このアプリのファイルは「まずネットから最新を取り、取れなければ端末の控えを使う」。
 // Microsoft のサインインや OneDrive との通信には関わらない（同じサイトのファイルだけを扱う）。
 
-const CACHE = 'g7-app-20';
+const CACHE = 'g7-app-21';
 const CORE = [
   './', 'index.html', 'redirect.html', 'manifest.webmanifest', 'css/app.css',
-  'js/main.js', 'js/util.js', 'js/db.js', 'js/store.js', 'js/model.js', 'js/ui.js', 'js/drag.js', 'js/lock.js',
+  'js/main.js', 'js/util.js', 'js/db.js', 'js/store.js', 'js/model.js', 'js/ui.js', 'js/update.js', 'js/drag.js', 'js/lock.js',
   'js/auth.js', 'js/sync.js', 'js/inbox.js', 'js/demo.js', 'js/calendar.js', 'js/attendance.js', 'js/lessonrec.js', 'js/timetable.js', 'js/syllabus.js', 'js/plans.js', 'js/away.js', 'js/meetings.js', 'js/renumber.js',
   'js/views/roster.js', 'js/views/seats.js', 'js/views/settings.js', 'js/views/homeroom.js', 'js/views/lesson.js', 'js/views/grid.js', 'js/views/year.js', 'js/views/week.js', 'js/views/away.js', 'js/views/meetings.js',
   'vendor/msal-browser.min.js', 'vendor/msal-redirect-bridge.min.js',
@@ -25,6 +25,7 @@ self.addEventListener('fetch', (ev) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin || !url.pathname.startsWith(new URL('./', self.registration.scope).pathname)) return;
+  if (url.pathname.endsWith('/version.json')) return;   // 新しい版があるかは、いつもネットで確かめる（控えを使わない）
   ev.respondWith(networkFirst(req, url));
 });
 
