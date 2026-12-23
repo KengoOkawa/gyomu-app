@@ -238,6 +238,11 @@ export function placePanel() {
   const z = $('#view .zone');
   if (!z) return;
   const m = $('main').getBoundingClientRect();
+  p.style.bottom = p.style.maxHeight = '';
+  if (window.matchMedia('(max-width: 600px)').matches) {   // スマホは画面の下から、中身の高さだけ出す（画面ごと縦に送っても動かない）
+    Object.assign(p.style, { left: '6px', width: `${m.width - 12}px`, top: 'auto', bottom: '6px', height: 'auto', maxHeight: `${Math.round(m.height * 0.72)}px` });
+    return;
+  }
   let r = z.getBoundingClientRect();
   if (!r.width) {   // 横向きは情報のカードが左右の列に分かれている（zone 自体は大きさを持たない）。右の列に重ねる
     const a = $('.c-note', z).getBoundingClientRect();

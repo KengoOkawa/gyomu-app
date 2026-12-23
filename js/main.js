@@ -66,8 +66,11 @@ function renderPill() {
   $('#newver').classList.toggle('low', c === 'warn' || c === 'ng');
 }
 
+let shown = '';
 function view() {
   const el = $('#view');
+  const at = [ui.view, ui.sub, ui.ysub].join();
+  if (shown !== at) { shown = at; el.scrollTop = 0; }   // 別の画面に移ったら上から（スマホは画面ごと縦に送るため）
   el.className = `view on v-${ui.view === 'roster' ? ui.sub : ui.view === 'yr' && ui.ysub !== 'year' ? ui.ysub : ui.view}`;
   if (ui.view === 'roster') (ui.sub === 'seats' ? seats : roster).render(el);
   else if (ui.view === 'set') settings.render(el);
@@ -106,10 +109,30 @@ function small(g) {
   g.style.height = `${rows * h + (rows - 1) * (seat ? 5 : 6)}px`;
   g.style.setProperty('--fs', `${Math.max(14, Math.min(20, h * 0.46, (w / c) * 0.32))}px`);
 }
+// スマホの幅の朝礼・終礼と授業: 生徒は番号だけの小さなマスにして、情報に場所をゆずる（見た目は app.css の最後）
+const PHONE = window.matchMedia('(max-width: 600px)');   // app.css のスマホの条件と同じ
+function tiny(g) {
+  const seat = g.classList.contains('seat');
+  const c = seat ? +g.dataset.c : 10;   // 一覧は10人ずつ
+  const rows = seat ? +g.dataset.r : Math.ceil(g.children.length / c);
+  const h = g.closest('.v-ls') && g.querySelector('.cl') ? 36 : seat ? 26 : 32;   // 組が混ざる授業は、番号の上に組を出す
+  g.style.gridTemplateColumns = `repeat(${c},minmax(0,1fr))`;
+  g.style.gridTemplateRows = `repeat(${rows},${h}px)`;
+  g.style.flex = 'none';
+  g.style.height = 'auto';
+}
 // 生徒のマスの大きさを、画面に収まるように決める（試作と同じ）
 function fit() {
   if ($('#scr')) $('#scr').textContent = screenInfo();   // 設定の「この端末」
   const hrv = ui.view === 'hr';
+  const lsv = ui.view === 'ls';
+  if (PHONE.matches && (hrv || lsv)) { $$('#view .grid').forEach(tiny); hr.placePanel(); return; }
+  if (hrv || lsv) {   // スマホの幅から広げたときは、小さなマスの指定を外す
+    for (const g of $$('#view .grid')) {
+      if (lsv) { g.style.flex = ''; g.style.height = ''; }
+      if (g.classList.contains('seat')) g.style.gridTemplateRows = `repeat(${g.dataset.r},minmax(0,1fr))`;
+    }
+  }
   if (hrv && !WIDE.matches) { $$('#view .grid').forEach(small); hr.placePanel(); return; }
   const hg = hrv && $('#view .grid');
   if (hg) $('#view').classList.toggle('many', (hg.classList.contains('seat') ? +hg.dataset.r : hg.children.length / 5) > 6);   // 7行以上は左の列を全部生徒に使う（app.css）

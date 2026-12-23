@@ -702,3 +702,64 @@ em.sfb.ok, .dl em.sfb.ok { color: var(--ok); background: var(--ok-soft); }
 .mtl span { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .mtl b { color: var(--fg); }
 .mtl span.ok, .mtl span.ok b { color: var(--faint); }
+
+/* ---------- スマホの朝礼・終礼と授業 ----------
+   見るのが中心なので、生徒は番号だけの小さなマス（10人ずつ。main.js の tiny）にして、情報を広く出す。画面ごと縦に送る。
+   だれが欠席かは、上の帯の言葉とマスの色で分かる。iPad と PC には効かない（600px以下だけ） */
+@media (max-width: 600px) {
+  .view.on.v-hr, .view.on.v-ls:not(.v-ls0) { display: flex; flex-direction: column; gap: 8px; padding: 8px; overflow-y: auto; }
+  .v-hr > *, .v-ls:not(.v-ls0) > * { flex: none; }
+  .v-hr .zone, .v-ls:not(.v-ls0) .zone { display: flex; flex-direction: column; gap: 8px; overflow: visible; }
+  .v-hr .zone .card, .v-ls .zone .card { flex: none; overflow: visible; min-height: auto; }
+  .v-hr .zone .card .body, .v-ls .zone .card .body { overflow: visible; flex: none; }
+  /* 帯: 人数とボタンを1段に */
+  .v-hr .strip, .v-ls .strip { padding: 6px 10px; }
+  .v-hr .strip .r1 { gap: 4px 6px; }
+  .v-hr .strip .cnt, .v-ls .strip .cnt { font-size: 14px; white-space: nowrap; }
+  .v-hr .strip .cnt b, .v-ls .strip .cnt b { font-size: 16px; }
+  .v-hr .strip .acts { gap: 6px; }
+  .v-hr .strip .acts .btn { padding: 0 8px; font-size: 13px; }
+  .v-hr .strip .evt, .v-hr .strip .tagw { order: 1; }
+  .v-ls .strip .lname { display: none; }   /* すぐ上の、選んでいる授業のタブに出ている */
+  .v-hr .abs, .v-ls .abs { font-size: 15px; }
+  .v-hr .alert { font-size: 14px; }
+  /* 生徒 */
+  .v-hr .stu, .v-ls:not(.v-ls0) .stu { padding: 6px; }
+  .v-hr .grid, .v-ls .grid { gap: 3px; }
+  .v-hr .st, .v-ls .st { border-width: 1px; border-radius: 5px; padding: 0; flex-flow: column nowrap; align-content: normal; justify-content: center; line-height: 1; }
+  .v-hr .st .no, .v-ls .st .no { font-size: 14px; }
+  .v-hr .st .in, .v-ls .st .in, .v-hr .st .tg, .v-ls .st .tg, .v-hr .st .cl { display: none; }
+  .v-ls .st .cl { position: static; font-size: 9px; color: var(--muted); }
+  .v-ls .st.hit .cl { color: var(--on-accent); }
+  .v-hr .st[class*="s-"], .v-ls .st[class*="s-"] { border-width: 2px; }
+  .v-hr .st[class*="s-"] .no, .v-ls .st[class*="s-"]:not(.hit) .no { color: var(--sc); }
+  .v-hr .st.sel, .v-ls .st.sel, .v-ls .st.hit { outline-width: 2px; outline-offset: 0; }
+  .v-hr .st .bd, .v-ls .st .bd { top: 1px; right: 1px; width: 7px; height: 7px; padding: 0; font-size: 0; border-radius: 50%; }
+  .v-ls .st.picked::after { left: 2px; bottom: 2px; width: 5px; height: 5px; }
+  .v-hr .gnote, .v-ls .gnote { font-size: 12px; margin-bottom: 4px; }
+  .v-hr .desk, .v-ls .desk { font-size: 11px; margin-top: 4px; padding: 0; }
+  /* 情報: 1画面に多く入るように、字は16pxを中心に */
+  .v-hr .zone .c-note { order: 1; } .v-hr .zone .c-plan { order: 2; } .v-hr .zone .c-tt { order: 3; } .v-hr .zone .c-col { order: 4; }
+  .v-hr .zone .card > h3, .v-ls .zone .card > h3 { font-size: 16px; padding: 6px 10px; }
+  .v-hr .zone .card .body, .v-ls .zone .card .body { padding: 4px 10px 8px; }
+  .v-hr .zone .note, .v-hr .zone .it, .v-hr .zone .dl, .v-hr .zone .dl .tt { font-size: 16px; }
+  .v-hr .zone .dl .tm { font-size: 13px; width: 7.7em; }
+  .v-hr .zone .chgl { font-size: 15px; }
+  .v-ls .lt { font-size: 18px; }
+  .v-ls .lline, .v-ls .lmemo { font-size: 15px; }
+  /* 指名: 番号の右にボタン */
+  .v-ls .zone .pick { display: grid; grid-template-columns: minmax(76px, auto) minmax(0, 1fr); gap: 2px 12px; padding: 8px 10px; overflow: visible; align-items: center; }
+  .v-ls .pk-no { font-size: 34px; }
+  .v-ls .pk-in { grid-row: 2; font-size: 14px; max-width: 7em; min-height: 0; }
+  .v-ls .pk-btns { grid-column: 2; grid-row: 1 / 3; }
+  .v-ls .pk-btns .pri { min-height: 48px; font-size: 17px; }
+  .v-ls .pk-meta { grid-column: 1 / -1; text-align: left; }
+}
+@media (max-width: 380px) {
+  .v-hr .strip { padding: 6px 8px; }
+  .v-hr .strip .cnt { font-size: 13px; }
+  .v-hr .strip .cnt b { font-size: 15px; }
+  .v-hr .strip .acts { gap: 4px; }
+  .v-hr .strip .acts .btn { padding: 0 5px; font-size: 12.5px; }
+  .v-ls .acts3.a4 .btn { padding: 0 3px; font-size: 13px; }
+}
