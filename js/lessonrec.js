@@ -1,6 +1,6 @@
 // lessonrec.js — 授業の記録（その日の授業・出欠・欠課時数・指名のくじ・授業メモ・時間割の変更）
 // 授業の1回 = 日付×限×担当授業。何も記録しなければ全員出席。
-// 出欠の1件 = 授業の1回×生徒（lsatt-YYYY-MM）。m: 欠課／遅刻／公欠／出停、md: 詳細（保健室・その他）、mt: その他の中身
+// 出欠の1件 = 授業の1回×生徒（lsatt-YYYY-MM）。m: 欠課／遅刻／公欠／出停、md: 詳細（DET）、mt: その他の中身
 // 指名の1件 = 1回の指名（picks-YYYY-MM）。cyc: 周の番号。x: 周の外（残りが欠課の生徒だけのとき、当たり済みの中から選んだ）
 
 import * as store from './store.js';
@@ -9,7 +9,15 @@ import { D, uid } from './util.js';
 import * as C from './calendar.js';
 
 export const KINDS = ['欠課', '遅刻', '公欠', '出停'];
-export const DET = ['保健室', 'その他'];
+// 種別ごとの詳細（朝礼・終礼の attendance.js の DET に、保健室を足したもの）
+export const DET = {
+  欠課: ['保健室', '体調不良', '家事都合', '入院', 'その他'],
+  遅刻: ['保健室', '体調不良', '家事都合', 'その他'],
+  公欠: ['部活', '遅延', '非常変災', 'その他'],
+  出停: ['インフルエンザ', 'コロナ', 'その他'],
+};
+// 選択肢。前の版で付けた、今の一覧に無い詳細も、外せるように出す
+export const detOf = (r) => { const a = DET[r.m] || []; return r.md && !a.includes(r.md) ? [r.md, ...a] : a; };
 export const CLS = { 欠課: 'ab', 遅刻: 'la', 公欠: 'off', 出停: 'sus' };
 const OUT = ['欠課', '公欠', '出停'];    // その時間いない（遅刻は来ている）
 export const isOut = (r) => !!r && OUT.includes(r.m);
@@ -134,11 +142,11 @@ export async function pick(day, p, L, act) {
   if (!cand.length) {
     if (act.some((s) => !done.has(s.key))) {
       cand = present; x = true;
-      note = '残りはこの時間いない生徒だけなので、当たり済みの中から選びました（周は続きます）';
+      note = '残りはこの時間いない生徒だけなので、当たり済みの中から選びました（一巡の途中のまま続きます）';
     } else {
       useCyc = cyc + 1;
       cand = present;
-      note = '全員が1回ずつ当たりました。新しい周を始めます';
+      note = '全員が1回ずつ当たりました。次の一巡を始めます';
     }
   }
   // この時間にもう当たった生徒は、ほかに候補がいれば選ばない

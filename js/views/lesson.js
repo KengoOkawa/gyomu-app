@@ -179,7 +179,7 @@ function pickCard(c, done, away) {
     <div class="pk-in">${last ? esc(last.ini) : 'まだ指名していません'}</div>
     ${last && away ? '<div class="pk-meta ng">この生徒は、座席配置で席に座っていません</div>' : ''}
     <div class="pk-btns"><button class="btn pri" data-act="l-pick">指名する</button><button class="btn" data-act="l-unpick" ${h.length ? '' : 'disabled'}>取り消し</button></div>
-    <div class="pk-meta">この周 当たり済み ${c.act.length - rest.length}／${c.act.length}人・残り ${rest.length}人${restOut ? `（うち この時間いない ${restOut}人）` : ''}</div>
+    <div class="pk-meta">全員が一巡するまで: 当たり済み ${c.act.length - rest.length}／${c.act.length}人・残り ${rest.length}人${restOut ? `（うち この時間いない ${restOut}人）` : ''}</div>
     ${h.length ? `<div class="pk-meta">この時間: ${h.map((x) => { const s = by.get(x.key); return s ? esc(who(c, s)) : '?'; }).join('、')}</div>` : ''}
   </div></div>`;
 }
@@ -204,7 +204,7 @@ export function renderPanel(show) {
   <div class="pb">
     <div class="sbtns">${R.KINDS.map((m) => `<button class="sb ${r.m === m ? 'on' : ''}" style="--sc:${SCOL[R.CLS[m]]}" data-act="l-m" data-v="${m}">${m}</button>`).join('')}<button class="sb clr" data-act="l-clr">出席に戻す</button></div>
     <div class="log">遅刻は10分未満の遅れ。10分以上遅れたら欠課</div>
-    ${r.m ? `<div class="chips"><span class="lb">詳細</span>${R.DET.map((x) => `<button class="chip ${r.md === x ? 'on' : ''}" data-act="l-d" data-v="${x}">${x}</button>`).join('')}${r.md === 'その他' ? `<input class="inp" id="l-mt" placeholder="内容" value="${esc(r.mt || '')}" autocomplete="off">` : ''}</div>` : ''}
+    ${r.m ? `<div class="chips"><span class="lb">${r.m}の詳細</span>${R.detOf(r).map((x) => `<button class="chip ${r.md === x ? 'on' : ''}" data-act="l-d" data-v="${x}">${x}</button>`).join('')}${r.md === 'その他' ? `<input class="inp" id="l-mt" placeholder="内容" value="${esc(r.mt || '')}" autocomplete="off">` : ''}</div>` : ''}
     <div class="info">
       <div class="${R.level(hy, u) ? 'w' : ''}">欠課 年度 ${hy}時間${T ? `・${esc(T.name)} ${ht}時間` : ''}${u ? `（${u}単位: 年度で ${th.join('・')}時間になったら知らせる${next ? `／次は${next}` : '／すべて超えました'}）` : ''}</div>
       <div>指名 年度 ${np}回</div>
