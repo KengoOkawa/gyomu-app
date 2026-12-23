@@ -194,7 +194,7 @@ function planCard(d, ses) {
   // 近いうち（登校日で10日先まで）の出張・年休で、自習課題の準備がまだの授業。カードは低くて下まで見えないので、見出しに出す
   const pend = d === t ? P.awaySoon().filter((x) => ses === '朝' || x.k > t) : [];
   const n = pend.reduce((a, x) => a + x.left.length, 0);
-  return `<div class="card c-plan"><h3>${title}${n ? `<button class="btn sm ngb" data-act="aw-pend" data-v="${pend.map((x) => x.k).join(',')}">自習課題まだ ${n}</button>` : ''}<button class="btn sm sp" data-act="h-wk" data-v="${to}">スケジュール帳</button></h3><div class="body">${body}</div></div>`;
+  return `<div class="card c-plan ${ses === '朝' ? '' : 'next'}"><h3>${title}${n ? `<button class="btn sm ngb" data-act="aw-pend" data-v="${pend.map((x) => x.k).join(',')}">自習課題まだ ${n}</button>` : ''}<button class="btn sm sp" data-act="h-wk" data-v="${to}">スケジュール帳</button></h3><div class="body">${body}</div></div>`;
 }
 
 // ---------- 生徒のシート ----------

@@ -739,7 +739,7 @@ em.sfb.ok, .dl em.sfb.ok { color: var(--ok); background: var(--ok-soft); }
   .v-hr .gnote, .v-ls .gnote { font-size: 12px; margin-bottom: 4px; }
   .v-hr .desk, .v-ls .desk { font-size: 11px; margin-top: 4px; padding: 0; }
   /* 情報: 1画面に多く入るように、字は16pxを中心に */
-  .v-hr .zone .c-note { order: 1; } .v-hr .zone .c-plan { order: 2; } .v-hr .zone .c-tt { order: 3; } .v-hr .zone .c-col { order: 4; }
+  .v-hr .zone .c-note { order: 1; } .v-hr .zone .c-plan { order: 2; } .v-hr .zone .c-tt { order: 3; } .v-hr .zone .c-col { order: 4; } .v-hr .zone .c-plan.next { order: 5; }   /* 終礼の「明日の準備」は長いので最後 */
   .v-hr .zone .card > h3, .v-ls .zone .card > h3 { font-size: 16px; padding: 6px 10px; }
   .v-hr .zone .card .body, .v-ls .zone .card .body { padding: 4px 10px 8px; }
   .v-hr .zone .note, .v-hr .zone .it, .v-hr .zone .dl, .v-hr .zone .dl .tt { font-size: 16px; }
