@@ -97,7 +97,7 @@ function render(msg = '') {
   const title = mode === 'enter' ? 'パスコード' : mode === 'set1' ? (canCancel ? '新しいパスコード' : 'パスコードを決める') : mode === 'set2' ? 'もう一度入れてください' : 'パスコードを忘れたとき';
   if (mode === 'forgot') {
     el.innerHTML = `<div class="lk"><h2>${title}</h2>
-      <p class="lktext">PCでアビーに「業務アプリのパスコードを再設定して」と頼んでください。再設定されると、この画面で新しいパスコードを決められます（OneDriveと同期したあと）。</p>
+      <p class="lktext">PCでアビーに「えんま帳のパスコードを再設定して」と頼んでください。再設定されると、この画面で新しいパスコードを決められます（OneDriveと同期したあと）。</p>
       <button class="btn" data-lk="back">戻る</button></div>`;
     return;
   }

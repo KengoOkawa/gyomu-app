@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+<!-- アイコンの元の絵。角の丸みは端末が付けるので四角のまま。端末が丸く切り抜いても欠けないように、帳面は少し小さめ -->
+<rect width="96" height="96" fill="#7A2E3A"/>
+<g transform="translate(48 48) scale(.94) translate(-48 -48)">
+<rect x="25" y="16" width="46" height="64" rx="3" fill="#F6EBD8"/>
+<g stroke="#7A2E3A" stroke-width="2.5"><path d="M63 16V80"/><path d="M63 27H71M63 41H71M63 55H71M63 69H71"/></g>
+<rect x="33" y="24" width="14" height="38" rx="1" fill="#fff" stroke="#7A2E3A" stroke-width="2"/>
+<path d="M40 31V55" stroke="#7A2E3A" stroke-width="3" stroke-linecap="round"/>
+</g></svg>

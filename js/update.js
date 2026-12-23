@@ -6,7 +6,7 @@
 
 import { sleep } from './util.js';
 
-export const VERSION = '0.9.12';
+export const VERSION = '0.9.13';
 export const DATE = '2026-12-23';
 export const state = { latest: '', must: false, busy: false };   // latest: 新しい版があるときだけ、その番号
 
