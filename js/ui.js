@@ -72,6 +72,45 @@ export function watchKeyboard() {
   vv.addEventListener('scroll', f);
 }
 
+// iPad を持ち替えたとき、画面をいつも等倍・全幅に戻す。
+// iPad のブラウザは、持ち替える前の拡大や表示の位置を引きずって、右側が切れたままになることがある。
+// index.html の viewport の指定を一瞬だけ変えると、幅と倍率を計算し直す。回りきるまで少しかかるので、間をおいて何度か行う
+const APPLE = navigator.maxTouchPoints > 1 && /^(Mac|iPad|iPhone)/.test(navigator.platform);
+export function watchRotate(refit) {
+  const meta = document.querySelector('meta[name=viewport]');
+  // Apple の端末だけ、勝手な拡大（入力欄を選んだとき・持ち替えたとき）を止める。Android では指の拡大まで止まるので付けない
+  const base = meta.content + (APPLE ? ', maximum-scale=1' : '');
+  meta.content = base;
+  let timers = [];
+  const reset = () => {
+    meta.content = `${base}, minimum-scale=1${APPLE ? '' : ', maximum-scale=1'}`;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      meta.content = base;
+      window.scrollTo(0, 0);
+      refit();
+    }));
+  };
+  const go = () => {
+    timers.forEach(clearTimeout);
+    timers = [0, 250, 700, 1300].map((ms) => setTimeout(reset, ms));
+  };
+  let was = '';
+  const turned = () => {   // 縦か横かが変わったときだけ
+    const now = matchMedia('(orientation: portrait)').matches ? 'p' : 'l';
+    if (now !== was) { if (was) go(); was = now; }
+  };
+  turned();
+  window.addEventListener('resize', turned);
+  window.addEventListener('orientationchange', go);
+  // 別のアプリを開いている間に持ち替えたとき
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') turned(); });
+}
+// 今の画面の大きさ（設定に出す。表示がおかしいときに原因を調べるため）
+export function screenInfo() {
+  const d = document.documentElement, v = window.visualViewport;
+  return `${d.clientWidth}×${d.clientHeight}${v ? `／見えている範囲 ${Math.round(v.width)}×${Math.round(v.height)}・${v.scale.toFixed(2)}倍` : ''}`;
+}
+
 // 確認を挟む（完了・削除など）
 export function ask(title, text, okLabel = 'OK', danger = false, noLabel = 'やめる') {
   return new Promise((resolve) => {

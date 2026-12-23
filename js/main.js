@@ -18,7 +18,7 @@ import * as wk from './views/week.js';
 import * as aw from './views/away.js';
 import * as mt from './views/meetings.js';
 import { $, $$, md, todayK, fiscalYear, hm } from './util.js';
-import { toast, closeModal, ask, modalOpen, watchKeyboard } from './ui.js';
+import { toast, closeModal, ask, modalOpen, watchKeyboard, watchRotate, screenInfo } from './ui.js';
 import * as drag from './drag.js';
 import * as upd from './update.js';
 
@@ -108,6 +108,7 @@ function small(g) {
 }
 // 生徒のマスの大きさを、画面に収まるように決める（試作と同じ）
 function fit() {
+  if ($('#scr')) $('#scr').textContent = screenInfo();   // 設定の「この端末」
   const hrv = ui.view === 'hr';
   if (hrv && !WIDE.matches) { $$('#view .grid').forEach(small); hr.placePanel(); return; }
   const hg = hrv && $('#view .grid');
@@ -283,6 +284,7 @@ async function boot() {
     else if (hr.closePanel() || ls.closePanel()) render();
   });
   window.addEventListener('resize', () => requestAnimationFrame(fit));
+  watchRotate(fit);
   watchKeyboard();   // キーボードで「保存」が隠れないように
   drag.watch(render, [seats.areaDrag, seats.stuDrag, mt.stuDrag]);   // 座席: まとめて席を作る・生徒を座らせる　面談: 番号を枠に入れる
   store.onChange(() => { render(); if (!DEMO && store.fileNames().some(store.isDirty)) sync.soon(); });
