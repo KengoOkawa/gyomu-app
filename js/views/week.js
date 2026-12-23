@@ -16,7 +16,7 @@ import { $, esc, md, todayK, addDays, D, K, WD, isDateK } from '../util.js';
 import { modal, closeModal, toast, backBtn, ask } from '../ui.js';
 import * as yr from './year.js';
 
-const ui = { mon: sessionStorage.getItem('g7.wkmon') || '', day: null, f: null, tf: null, done: false };
+const ui = { mon: sessionStorage.getItem('g7.wkmon') || '', day: null, f: null, tf: null, done: false, back: null };   // back: 「その日」の画面から開いたとき、済んだら戻る日
 
 export const col = (L) => (/^[a-z]+$/.test(L.color || '') ? `var(--c-${L.color})` : 'var(--line-strong)');
 const firstMon = () => C.weekStart(M.yearStart());
@@ -29,6 +29,7 @@ const days = () => [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(mon(), i));
 
 // 年間スケジュールから、自分の年休・出張を入れる。calId: そこに書いてあった予定（足したら、そちらは消して移す）
 export function openAway({ t = '', date, to = '', calId = null }) {
+  ui.back = null;
   ui.f = { ...formOf(null, date, ''), t, away: '年休', to, calId };
   openForm();
 }
@@ -82,6 +83,41 @@ function row(k, it) {
   const text = it.type === 'lesson' ? `${esc(it.L.label)} ${esc(it.L.subject)}${it.cancel ? '（休講）' : it.add ? '（追加）' : ''}${av.badge(it.self, true)}` : `${it.r.away ? av.kind(it.r) : esc(it.r.t)}${it.r.rep === 'w' ? ' <i>毎週</i>' : ''}`;
   const act = it.type === 'lesson' ? `data-act="w-ls" data-v="${k}|${it.p}|${esc(it.L.id)}"` : `data-act="w-pl" data-v="${k}|${esc(it.r.id)}"`;
   return `<button class="wrow ${it.type === 'plan' ? 'pl' : ''} ${av.cls(it.r)} ${it.cancel ? 'cx' : ''}" ${act} ${it.type === 'lesson' ? `style="--col:${col(it.L)}"` : ''}><span class="tm">${esc(it.when)}</span><span class="tx">${text}</span></button>`;
+}
+
+// ---------- その日の予定（大きく） ----------
+// 予定を足す・直す画面と、年間スケジュールの「その日」のダイアログに並べる。朝・1〜7限・放課後の順で、空いている限も出す
+// tap: 中身をタップして開けるようにする（予定を書いている途中は、誤って閉じないように開かない）
+export function dayPane(k, tap = false) {
+  if (!isDateK(k)) return '<p class="muted" style="margin:0">日付を選んでください</p>';
+  const items = P.itemsOn(k);
+  const school = P.anySchool(k);
+  const times = C.periodTimes(k);
+  const one = (it) => {
+    const tm = it.type === 'mt' || it.s ? `<small>${esc(it.when)}</small>` : it.r?.ps ? `<small>${esc(it.when)}</small>` : '';
+    const text = it.type === 'lesson' ? `${esc(it.L.label)} ${esc(it.L.subject)}${it.cancel ? '（休講）' : it.add ? '（追加）' : ''}${av.badge(it.self, true)}`
+      : it.type === 'mt' ? mt.itemOne(it) : `${it.r.away ? av.kind(it.r) : esc(it.r.t)}${it.r.rep === 'w' ? '<i>毎週</i>' : ''}`;
+    const act = it.type === 'lesson' ? `data-act="w-ls" data-v="${k}|${it.p}|${esc(it.L.id)}"` : it.type === 'mt' ? `data-act="mt-go" data-v="${mt.goTo(it, k)}"` : `data-act="w-pl" data-v="${k}|${esc(it.r.id)}"`;
+    const c = `dvi ${it.type === 'lesson' ? '' : 'pl'} ${av.cls(it.r)} ${it.cancel ? 'cx' : ''} ${it.v?.ok ? 'ok' : ''}`;
+    const st = it.type === 'lesson' ? `style="--col:${col(it.L)}"` : '';
+    return tap ? `<button class="${c}" ${st} ${act}>${tm}<span>${text}</span></button>` : `<div class="${c}" ${st}>${tm}<span>${text}</span></div>`;
+  };
+  const rows = ['all', ...P.ROWS].map((r) => {
+    const its = items.filter((it) => it.row === r);
+    if (!its.length && (!school || typeof r !== 'number')) return '';
+    const lab = typeof r === 'number' ? `<b>${r}限</b>${times[r] ? `<small>${esc(times[r].s)}</small>` : ''}` : P.ROW_LABEL[r];
+    return `<div class="dvr"><div class="dvl">${lab}</div><div class="dvc">${its.map(one).join('') || '<span class="dve">空き</span>'}</div></div>`;
+  }).join('');
+  const due = P.dueOn(k);
+  return `<div class="dvh"><b>${md(k)}</b>${k === todayK() ? '<span class="dvt">今日</span>' : ''}<span class="wtags">${tags(k, true)}</span></div>
+    ${rows || '<p class="muted" style="margin:10px 0;font-size:16px">予定はありません</p>'}
+    ${due.length ? `<div class="dvr"><div class="dvl">締切</div><div class="dvc">${due.map((t) => `<div class="dvi due"><span>${esc(t.t)}</span></div>`).join('')}</div></div>` : ''}`;
+}
+// 書いている途中で日付を変えたら、並べている予定だけをその日に変える（全部描き直すと、iPad の日付の選択が閉じる）
+export function onChange(t) {
+  if (t.id !== 'w-d' && t.id !== 'y-from') return;
+  const p = $('#modal .dayv');
+  if (p && isDateK(t.value)) { p.innerHTML = dayPane(t.value); p.scrollTop = 0; }
 }
 
 // ---------- 画面 ----------
@@ -180,7 +216,7 @@ function openForm() {
     ${f.rep ? `<div class="chips"><span class="lb">いつまで</span><input class="inp" type="date" id="w-to" value="${esc(f.to)}" style="flex:0 1 11em"><span class="muted" style="font-size:13px">空なら年度末まで</span></div>
       <div class="chips"><button class="chip ${f.off ? 'on' : ''}" data-act="w-foff">休みの日にも出す</button><span class="muted" style="font-size:13px">ふつうは、どの学年も登校しない日には出しません</span></div>
       ${f.skip.length ? `<div class="chips"><span class="lb">出さない日</span>${f.skip.map((k) => `<button class="chip" data-act="w-funskip" data-v="${k}" aria-label="${md(k)}を出す日に戻す">${md(k)} ×</button>`).join('')}</div>` : ''}` : ''}
-  </div>`, `${f.id ? '<button class="btn" data-act="w-del" style="color:var(--danger)">消す</button>' : ''}<button class="btn" data-act="close-modal">やめる</button><button class="btn pri" data-act="w-save">${f.id ? '保存する' : '足す'}</button>`);
+  </div>`, `${f.id ? '<button class="btn" data-act="w-del" style="color:var(--danger)">消す</button>' : ''}${ui.back ? '<button class="btn" data-act="y-back">もどる</button>' : '<button class="btn" data-act="close-modal">やめる</button>'}<button class="btn pri" data-act="w-save">${f.id ? '保存する' : '足す'}</button>`, dayPane(f.date));
 }
 function toKind(f, v) {   // 種類を変えるときに、いつの選び方をそろえる
   if (f.away && !v) { f.p = f.ps[0] || 1; f.to = ''; }
@@ -269,9 +305,11 @@ export async function onClick(act, b) {
     case 'w-this': setMon(thisMon()); ui.day = null; return true;
     case 'w-pick': ui.day = v; return true;
     case 'w-day': yr.openDay(v); return false;
-    case 'w-new': { const ds = days(); const k = ds.includes(ui.day) ? ui.day : ds.includes(todayK()) ? todayK() : ds[0]; ui.f = formOf(null, k, ''); openForm(); return false; }
+    case 'w-new': { const ds = days(); const k = ds.includes(ui.day) ? ui.day : ds.includes(todayK()) ? todayK() : ds[0]; ui.back = null; ui.f = formOf(null, k, ''); openForm(); return false; }
+    case 'w-newon': ui.back = v; ui.f = formOf(null, v, ''); openForm(); return false;   // 「その日」の画面から
     case 'w-add': {
       const [k, r] = v.split('|');
+      ui.back = null;
       ui.f = formOf(null, k, /^\d+$/.test(r) ? Number(r) : r);
       openForm(); return false;
     }
@@ -279,12 +317,13 @@ export async function onClick(act, b) {
       const [k, id] = v.split('|');
       const r = P.plan(id);
       if (!r) return false;
+      ui.back = b.closest('#modal') ? k : null;
       const ad = r.away ? AW.daysOf(r).filter((x) => AW.lessonsOn(x).length) : [];
       if (ad.length) av.openDays(ad);   // いない予定: その時間の授業の一覧（予定を直すのも、そこから）
       else if (r.rep === 'w') openOcc(k, r); else { ui.f = formOf(r); openForm(); }
       return false;
     }
-    case 'w-pedit': { const r = P.plan(v); if (r) { ui.f = formOf(r); openForm(); } return false; }
+    case 'w-pedit': { const r = P.plan(v); ui.back = null; if (r) { ui.f = formOf(r); openForm(); } return false; }
     case 'w-skip': {
       const [k, id] = v.split('|');
       await P.skipDay(id, k, true);
@@ -313,7 +352,7 @@ export async function onClick(act, b) {
       if (!r) return false;
       const ad = r.away ? AW.daysOf(r).filter((k) => AW.lessonsOn(k).length) : [];
       if (ad.length) av.openDays(ad);   // なくなる授業を、その場で知らせる
-      else { closeModal(); if (r.away) toast('入れました。この時間に授業はありません'); }
+      else { if (ui.back) yr.openDay(r.date || ui.back); else closeModal(); if (r.away) toast('入れました。この時間に授業はありません'); }
       return true;
     }
     case 'w-del': {
@@ -322,6 +361,7 @@ export async function onClick(act, b) {
       const msg = f.rep ? `毎週の予定「${f.t}」を消します。これまでの日も含めて、すべての日から消えます（やめるだけなら「いつまで」に日付を入れてください）。` : `「${f.t || f.away}」（${md(f.date)}）を消します。${f.away ? '自習にしていた授業は、ふつうの授業に戻ります（休講にした・移した授業はそのまま）。' : ''}`;
       if (!(await ask('予定を消す', msg, '消す', true))) { openForm(); return false; }
       await P.removePlan(f.id);
+      if (ui.back) yr.openDay(ui.back);
       toast('消しました'); return true;
     }
     // やること

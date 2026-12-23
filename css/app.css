@@ -396,6 +396,41 @@ nav.tabs button.on { color: var(--accent); font-weight: 700; border-top-color: v
 .dlg .db { overflow: auto; padding: 12px 16px; display: grid; gap: 10px; align-content: start; }
 .dlg .df { padding: 10px 16px; border-top: 1px solid var(--line); display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 
+/* その日の予定を大きく並べたダイアログ（week.js の dayPane）。縦向き: 上に予定、下に入力。横向き: 左に予定、右に入力 */
+.dlg.day { width: min(1040px, 100%); }
+.dayf { display: grid; gap: 10px; align-content: start; }
+.dayv { overflow: auto; background: var(--today); border-radius: 10px; padding: 10px 12px; }
+.dvh { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding-bottom: 6px; }
+.dvh > b { font: 700 22px var(--font-display); }
+.dvh .wt { font-size: 14px; padding: 1px 8px; background: var(--surface); }
+.dvt { font-size: 13px; font-weight: 700; color: var(--on-accent); background: var(--accent); border-radius: 6px; padding: 1px 8px; }
+.dvr { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 8px; border-top: 1px solid var(--line-strong); padding: 5px 0; align-items: center; }
+.dvl { font-size: 14px; color: var(--muted); text-align: center; line-height: 1.2; }
+.dvl b { display: block; font-size: 17px; color: var(--fg); }
+.dvl small { font-size: 12px; font-variant-numeric: tabular-nums; }
+.dvc { display: grid; gap: 4px; }
+.dve { color: var(--muted); font-size: 14px; padding-left: 10px; }
+.dvi { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; width: 100%; text-align: left; border: 0; border-left: 5px solid var(--col, var(--accent)); background: var(--surface); color: var(--fg); border-radius: 6px; padding: 5px 10px; font-size: 18px; line-height: 1.35; }
+button.dvi { min-height: 40px; }
+.dvi small { font-size: 15px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dvi i { font-style: normal; font-size: 13px; color: var(--muted); margin-left: 6px; }
+.dvi em { font-style: normal; font-size: 13px; font-weight: 700; border-radius: 4px; padding: 0 5px; margin-left: 6px; color: var(--ok); background: var(--ok-soft); }
+.dvi em.ng { color: var(--danger); background: var(--danger-soft); }
+.dvi .awk { font-size: 14px; }
+.dvi.aw { --col: var(--warn); background: var(--warn-soft); }
+.dvi.rest { --col: var(--sus); background: var(--sus-soft); }
+.dvi.due { --col: var(--danger); }
+.dvi.cx span { text-decoration: line-through; color: var(--muted); }
+.dvi.ok span { color: var(--muted); }
+@media (min-width: 601px) and (max-aspect-ratio: 5/4) { .dlg.day { max-height: min(var(--mh, 94vh), 1200px); } .dayv { max-height: 54vh; } }
+@media (max-width: 600px) { .dayv { max-height: 38vh; } .dvi { font-size: 16px; } }
+#modal.kb .dayv { max-height: 32vh; }
+@media (min-aspect-ratio: 5/4) and (min-width: 820px) {
+  .dlg.day { max-height: min(var(--mh, 94vh), 1000px); }
+  .dlg.day .db { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; }
+  .dayv, #modal.kb .dayv { position: sticky; top: 0; align-self: start; max-height: calc(var(--mh, 94vh) - 150px); }
+}
+
 /* 通知 */
 #toast { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 90; background: var(--fg); color: var(--bg); border-radius: 10px; padding: 8px 14px; font-size: 14px; max-width: min(92vw, 520px); display: none; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
 #toast.on { display: block; }

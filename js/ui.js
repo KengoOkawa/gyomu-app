@@ -14,14 +14,18 @@ export function toast(msg, ms = 2800) {
   toastTimer = setTimeout(() => t.classList.remove('on'), ms);
 }
 
-export function modal(title, body, foot = '') {
+// day: その日の予定（views/week.js の dayPane）。あれば大きいダイアログにして、横向きでは左、縦向きでは上に並べる
+//   見るためでもある画面なので、指の端末では入力の欄を自動で選ばない（キーボードで予定が隠れるため）
+export function modal(title, body, foot = '', day = '') {
   const m = $('#modal');
-  m.innerHTML = `<div class="dlg" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+  const top = day ? m.querySelector('.dayv')?.scrollTop || 0 : 0;   // 種類などを選んで描き直しても、見ていた所のまま
+  m.innerHTML = `<div class="dlg ${day ? 'day' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
     <h2>${esc(title)}<button class="btn sm x" data-act="close-modal">閉じる</button></h2>
-    <div class="db">${body}</div>${foot ? `<div class="df">${foot}</div>` : ''}</div>`;
+    <div class="db">${day ? `<div class="dayv">${day}</div><div class="dayf">${body}</div>` : body}</div>${foot ? `<div class="df">${foot}</div>` : ''}</div>`;
   m.classList.add('on');
+  if (top) m.querySelector('.dayv').scrollTop = top;
   const first = m.querySelector('input, textarea, select');
-  if (first) setTimeout(() => first.focus(), 30);
+  if (first && !(day && window.matchMedia('(pointer: coarse)').matches)) setTimeout(() => first.focus(), 30);
 }
 export function closeModal() {
   const m = $('#modal');

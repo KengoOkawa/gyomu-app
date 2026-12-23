@@ -135,18 +135,16 @@ export function openDay(k) {
   ui.day = k;
   ui.form = null;
   const recs = C.recsOn(k).filter((r) => r.kind !== 'pk');
-  const mine = AW.awaysOn(k);
   const kinds = C.periodKinds();
   const cur = C.periodKind(k);
   const hol = C.holidayName(k);
   const anySchool = grades().some((g) => C.isSchoolDay(k, C.scopeOfGrade(g)));
-  modal(`${md(k)}${hol ? ' ' + hol : ''}`, `${dayLines(k)}
+  modal(`${md(k)}${hol ? ' ' + hol : ''}`, `<div class="sub" style="margin-top:0">学校の予定</div>${dayLines(k)}
     ${kinds.length > 1 && anySchool ? `<div class="chips"><span class="lb">時程</span>${kinds.map((x) => `<button class="chip ${cur?.id === x.id ? 'on' : ''}" data-act="y-pk" data-v="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>` : ''}
-    <div class="sub">この日の予定</div>
-    ${mine.map((r) => `<div class="yrec"><div>${av.kind(r)}<div class="muted" style="font-size:13px">自分の予定・${esc(AW.whenText(r))}</div></div><div class="chips"><button class="btn sm" data-act="w-pedit" data-v="${esc(r.id)}">直す</button></div></div>`).join('')}
-    ${recs.map(recRow).join('') || (mine.length ? '' : '<p class="muted" style="margin:0;font-size:14px">なし</p>')}
+    <div class="sub">行事など（年間スケジュール）</div>
+    ${recs.map(recRow).join('') || '<p class="muted" style="margin:0;font-size:14px">なし</p>'}
     <div class="chips" style="margin-top:6px"><button class="btn sm" data-act="y-open" data-v="hr|${k}">この日の朝礼・終礼</button><button class="btn sm" data-act="y-open" data-v="ls|${k}">この日の授業</button></div>`,
-  `<button class="btn pri" data-act="y-new">この日に予定を足す</button>`);
+  `<button class="btn" data-act="y-new">＋行事など</button><button class="btn pri" data-act="w-newon" data-v="${k}">＋自分の予定</button>`, wk.dayPane(k, true));
 }
 
 // ---------- 足す・直す ----------
@@ -169,7 +167,7 @@ function openForm() {
     ${f.kind === 'staff' ? '' : `<div class="chips"><span class="lb">対象</span><button class="chip ${f.g.length ? '' : 'on'}" data-act="y-fg" data-v="all">全学年</button>${grades().map((g) => `<button class="chip ${f.g.includes(g) ? 'on' : ''}" data-act="y-fg" data-v="${g}">高${g}</button>`).join('')}</div>`}
     ${cutOK ? `<div class="chips"><span class="lb">授業</span>${[['none', '潰れない'], ['all', 'その日はなし'], ['ps', '限を選ぶ']].map(([v, t]) => `<button class="chip ${f.cut === v ? 'on' : ''}" data-act="y-fc" data-v="${v}">${t}</button>`).join('')}</div>
     ${f.cut === 'ps' ? `<div class="chips"><span class="lb">なくなる限</span>${ps.map((p) => `<button class="chip pn ${f.ps.includes(p) ? 'on' : ''}" data-act="y-fp" data-v="${p}">${p}限</button>`).join('')}</div>` : ''}` : ''}
-  </div>`, `<button class="btn" data-act="y-back">もどる</button><button class="btn pri" data-act="y-save">${f.id ? '保存する' : '足す'}</button>`);
+  </div>`, `<button class="btn" data-act="y-back">もどる</button><button class="btn pri" data-act="y-save">${f.id ? '保存する' : '足す'}</button>`, wk.dayPane(isDateK(f.from) ? f.from : ui.day));
 }
 function formOf(r, k) {
   if (!r) return { id: null, name: '', from: k, to: k, kind: 'event', g: [], cut: 'none', ps: [] };

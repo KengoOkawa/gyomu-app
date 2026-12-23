@@ -21,7 +21,7 @@ import { $, $$, md, todayK, fiscalYear, hm } from './util.js';
 import { toast, closeModal, ask, watchKeyboard } from './ui.js';
 import * as drag from './drag.js';
 
-export const VERSION = '0.9.9（2026-12-23）';
+export const VERSION = '0.9.10（2026-12-23）';
 const DEMO = new URLSearchParams(location.search).has('demo');
 const P = DEMO ? 'g7d.' : 'g7.';
 
@@ -177,6 +177,7 @@ async function onClick(ev) {
     }
     if (act === 'w-ls') {   // スケジュール帳から、その日のその授業へ
       const [k, p, L] = b.dataset.v.split('|');
+      closeModal();
       ls.openAt(k, Number(p), L);
       ui.view = 'ls'; sessionStorage.setItem(P + 'view', 'ls'); hr.closePanel(); ls.closePanel(); render();
       return;
@@ -187,6 +188,7 @@ async function onClick(ev) {
       return;
     }
     if (act === 'mt-go') {   // スケジュール帳・朝礼と終礼の予定から、面談の日程へ
+      closeModal();
       mt.show(b.dataset.v);
       ui.view = 'yr'; ui.ysub = 'meet'; sessionStorage.setItem(P + 'view', 'yr'); sessionStorage.setItem(P + 'ysub', 'meet'); hr.closePanel(); ls.closePanel(); render();
       return;
@@ -208,6 +210,7 @@ async function onClick(ev) {
 }
 
 async function onChange(ev) {
+  if (ev.target.id === 'w-d' || ev.target.id === 'y-from') { wk.onChange(ev.target); return; }
   if (String(ev.target.id).startsWith('aw-')) { aw.onChange(ev.target); return; }
   if (String(ev.target.id).startsWith('mt-')) { if (mt.onChange(ev.target)) render(); return; }
   if (ui.view === 'hr' || ui.view === 'ls') { try { if (await (ui.view === 'hr' ? hr : ls).onChange(ev.target)) render(); } catch (e) { console.error(e); toast(`保存できませんでした: ${e.message}`); } return; }
