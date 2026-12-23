@@ -260,19 +260,42 @@ function openProg() {
   // 自習で回を使わない授業も、日付順に並べる（タップで課題を決める）
   const all = [...pl.out, ...pl.selfs.map((o) => ({ ...o, skip: true }))].sort((a, b) => a.k.localeCompare(b.k) || a.p - b.p);
   const rows = all.map((o) => {
-    if (o.skip) return `<tr class="pr ${o.k < d ? 'past' : ''} ${o.k === d ? 'now' : ''}" data-act="aw-one" data-v="${o.k}|${o.p}|${esc(L.id)}"><td style="white-space:nowrap">${md(o.k)}<br><span class="muted">${o.p}限${o.add ? '・追加' : ''}</span></td><td><span class="carry">自習（${esc(o.self.why)}）</span>${o.self.task ? `<br>${esc(o.self.task)}` : ''}${o.self.left ? '<br><span class="qz">課題まだ</span>' : ''}</td></tr>`;
+    const cls = `pgi ${o.k < d ? 'past' : ''} ${o.k === d ? 'now' : ''}`;
+    const when = `<span class="pgd"><b>${md(o.k)}</b> ${o.p}限${o.add ? '<br>追加' : ''}</span>`;
+    if (o.skip) return `<button class="${cls}" data-act="aw-one" data-v="${o.k}|${o.p}|${esc(L.id)}">${when}<span><span class="carry">自習（${esc(o.self.why)}）</span>${o.self.task ? ` ${esc(o.self.task)}` : ''}${o.self.left ? ' <span class="qz">課題まだ</span>' : ''}</span></button>`;
     const q = pl.list.length ? S.quizOf(pl.list, o) : '';
-    return `<tr class="pr ${o.k < d ? 'past' : ''} ${o.k === d ? 'now' : ''}" data-act="l-row" data-v="${o.k}|${o.p}"><td style="white-space:nowrap">${md(o.k)}<br><span class="muted">${o.p}限${o.add ? '・追加' : ''}</span></td>
-      <td>${pl.list.length ? o.parts.map((pt) => `${pt.carry ? '<span class="carry">前回の残り: </span>' : ''}第${pt.i + 1}回 ${esc(S.partText(pl.list, pt.i))}${pt.again ? '<span class="carry">（続き）</span>' : ''}`).join('<br>') : '<span class="muted">—</span>'}${q ? `<br><span class="qz">${esc(S.quizLabel(q))}</span>` : ''}${o.post ? `<br><span class="carry sm">延期: ${o.post === 'shift' ? '後ろにずらした' : '次回にまとめた'}</span>` : ''}${o.self ? `<br><span class="carry sm">自習（${esc(o.self.why)}）でこの回をやる</span>` : ''}${o.set ? `<br><span class="muted sm">ここから第${o.set}回として数える</span>` : ''}</td></tr>`;
+    return `<button class="${cls}" data-act="l-row" data-v="${o.k}|${o.p}">${when}
+      <span>${pl.list.length ? o.parts.map((pt) => `${pt.carry ? '<span class="carry">前回の残り: </span>' : ''}<span class="muted">第${pt.i + 1}回</span> ${esc(S.partText(pl.list, pt.i))}${pt.again ? '<span class="carry">（続き）</span>' : ''}`).join('<br>') : '<span class="muted">—</span>'}${q ? ` <span class="qz">${esc(S.quizLabel(q))}</span>` : ''}${o.post ? ` <span class="carry">延期: ${o.post === 'shift' ? '後ろにずらした' : '次回にまとめた'}</span>` : ''}${o.self ? ` <span class="carry">自習（${esc(o.self.why)}）でこの回をやる</span>` : ''}${o.set ? ` <span class="muted">ここから第${o.set}回として数える</span>` : ''}</span></button>`;
   }).join('');
   modal(`進度 ${lname(L)}`, `${lchips}${tchips}
-    <p class="kv" style="margin:0">シラバス「${esc(pl.syl)}」${esc(T.name)} 全<b>${pl.list.length}</b>回／この授業 <b>${pl.out.length}</b>回${pl.selfs.length ? `・自習 ${pl.selfs.length}回` : ''}（${md(T.from)}〜${md(T.to)}${ex.from ? `。${esc(ex.name)} ${md(ex.from)}〜` : ''}）</p>
+    <p style="margin:0;font-size:15px">シラバス「${esc(pl.syl)}」${esc(T.name)} 全<b>${pl.list.length}</b>回／この授業 <b>${pl.out.length}</b>回${pl.selfs.length ? `・自習 ${pl.selfs.length}回` : ''}（${md(T.from)}〜${md(T.to)}${ex.from ? `。${esc(ex.name)} ${md(ex.from)}〜` : ''}）</p>
     ${pl.list.length ? shortLine(pl) || '<p class="lline muted">ちょうど収まります</p>' : '<p class="lline muted">このタームのシラバスはまだありません。下の「シラバスを書く」から書けます（ふだんはアビーが入れます）。</p>'}
-    ${others.length ? `<p class="muted" style="margin:0;font-size:13px">同じシラバスを使う授業: ${others.map((x) => esc(lname(x))).join('・')}（シラバスを直すと、こちらも変わります。延期と回はこの授業だけ）</p>` : ''}
-    <div class="tbl"><table class="prog"><thead><tr><th>日付</th><th>内容（タップで 延期・回を合わせる）</th></tr></thead><tbody>${rows || '<tr><td colspan="2" class="muted">このタームの授業はありません</td></tr>'}</tbody></table></div>`,
+    <div class="pgl">${rows || '<p class="lline muted">このタームの授業はありません</p>'}</div>
+    <p class="muted" style="margin:0;font-size:13px">授業をタップすると、延期や回を合わせることができます。${others.length ? `同じシラバスを使う授業: ${others.map((x) => esc(lname(x))).join('・')}（シラバスを直すと、こちらも変わります。延期と回はこの授業だけ）` : ''}</p>`,
   `<button class="btn" data-act="l-syl">シラバスを${pl.list.length ? '直す' : '書く'}</button>`);
-  setTimeout(() => document.querySelector('#modal tr.pr:not(.past)')?.scrollIntoView({ block: 'center' }), 0);
+  $('#modal .dlg').classList.add('wide');
+  fitProg();
 }
+
+// 進度の一覧を、スクロールなしで収める。読みやすい順（1列 → 列を増やす → 字と行間を詰める）に試し、初めて収まった形にする。
+// どれでも収まらないとき（スマホなど）だけスクロールになるので、次の授業が見える所まで送っておく
+function fitProg() {
+  const g = document.querySelector('#modal .pgl');
+  const b = g?.closest('.db');
+  if (!b) return;
+  const max = Math.max(1, Math.min(4, Math.floor(g.clientWidth / 300)));
+  const fits = () => b.scrollHeight <= b.clientHeight;
+  for (const t of ['', 't1', 't2']) {
+    for (let n = 1; n <= max; n++) {
+      g.className = `pgl ${t}`;
+      g.style.columnCount = n;
+      if (fits()) { b.scrollTop = 0; return; }
+    }
+  }
+  if (max === 1) g.className = 'pgl t1';
+  g.querySelector('.pgi:not(.past)')?.scrollIntoView({ block: 'center' });
+}
+window.addEventListener('resize', () => setTimeout(fitProg, 60));
 
 function openRow(k, p) {
   const L = progLesson();
@@ -298,9 +321,10 @@ function openSyl() {
   if (!L || !T) return;
   const syl = S.sylId(L);
   modal(`シラバス ${syl}（${T.name}）`, `<p class="muted" style="margin:0;font-size:13px">1行に1回分の内容を書きます。小テストがある回は「｜」のあとに書きます（例: 物質量の計算｜小テスト3 物質量）。使う授業: ${S.usersOf(syl).map((x) => esc(lname(x))).join('・')}</p>
-    <textarea id="l-sylt" rows="14" placeholder="1行に1回分">${esc(S.toLines(S.items(syl, T.id)))}</textarea>
+    <textarea id="l-sylt" rows="${Math.max(14, S.items(syl, T.id).length + 2)}" placeholder="1行に1回分">${esc(S.toLines(S.items(syl, T.id)))}</textarea>
     <p class="muted" style="margin:0;font-size:13px">行を入れ替えたり消したりすると、延期や「回を合わせる」で選んだ回の番号はそのまま残ります（中身がずれることがあります）。</p>`,
   '<button class="btn" data-act="l-prog">戻る</button><button class="btn pri" data-act="l-syl-save">保存する</button>');
+  $('#modal .dlg').classList.add('wide');
 }
 
 // ---------- 授業メモ・過去の記録・この日の授業 ----------
