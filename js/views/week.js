@@ -67,13 +67,13 @@ function dayHead(k, cls = '') {
 }
 
 // ---------- 1件 ----------
-// showWhen: 限の行の中では限を書かない（表の行でわかる）。時刻の予定と、朝・放課後・土日では書く
+// 授業など限で決まるものは「◯限」、時刻の予定は時刻を、頭にグレーで書く。showWhen: 終日の予定に「終日」と書く（表では行でわかるので書かない）
 function chip(k, it, showWhen) {
   // 表では、時刻ははじめだけ（名前が切れないように）。終日の行では書かない
-  const w = it.row === 'all' ? (showWhen ? '終日' : '') : it.r?.ps ? it.when : it.s ? it.s : showWhen || typeof it.row !== 'number' ? it.when : '';
+  const w = it.row === 'all' ? (showWhen ? '終日' : '') : it.r?.ps ? it.when : it.s || it.when;
   const when = w ? `<small>${esc(w)}</small>` : '';
   if (it.type === 'lesson') {
-    return `<button class="wi ${it.cancel ? 'cx' : ''}" style="--col:${col(it.L)}" data-act="w-ls" data-v="${k}|${it.p}|${esc(it.L.id)}">${when}${av.badge(it.self)}${esc(it.L.label)} ${esc(it.L.subject)}${it.cancel ? '<i>休講</i>' : it.add ? '<i>追加</i>' : ''}</button>`;
+    return `<button class="wi ls ${it.cancel ? 'cx' : ''}" style="--col:${col(it.L)}" data-act="w-ls" data-v="${k}|${it.p}|${esc(it.L.id)}">${when}${av.badge(it.self)}${esc(it.L.label)} ${esc(it.L.subject)}${it.cancel ? '<i>休講</i>' : it.add ? '<i>追加</i>' : ''}</button>`;
   }
   if (it.type === 'mt') return `<button class="wi mt ${it.v?.ok ? 'ok' : ''}" data-act="mt-go" data-v="${mt.goTo(it, k)}">${when}${mt.itemOne(it)}</button>`;
   return `<button class="wi pl ${av.cls(it.r)}" data-act="w-pl" data-v="${k}|${esc(it.r.id)}">${it.r.away ? av.kind(it.r, when) : when + esc(it.r.t)}${it.r.rep === 'w' ? '<i>毎週</i>' : ''}</button>`;
