@@ -31,6 +31,7 @@ export const F = {
   lsplan: () => `${Y}/lsplan`,      // 授業の延期・回の合わせ（授業1回ごと）
   plans: () => `${Y}/plans`,        // スケジュール帳の予定（1回だけ・毎週・出張や年休）
   selfstudy: () => `${Y}/selfstudy`, // 出張・年休の時間の授業（自習課題と、準備ができたか）
+  quizzes: () => `${Y}/quizzes`,    // 小テスト（問題・正答・正答率。アビーだけが書く）
   meetings: () => `${Y}/meetings`,  // 三者面談などの日程（面談と、生徒ごとの枠）
 };
 export const COMMON = { lock: 'common/lock', inboxlog: 'common/inboxlog', todos: 'common/todos' };   // todos: やること（年度をまたいで残す）
@@ -38,7 +39,7 @@ export const COMMON = { lock: 'common/lock', inboxlog: 'common/inboxlog', todos:
 export const fileList = () => {
   const ym = todayK().slice(0, 7);
   return [COMMON.lock, COMMON.inboxlog, COMMON.todos,
-    ...['year', 'classes', 'moves', 'initials', 'lessons', 'seats', 'hrperiods', 'hrdone', 'notes', 'items', 'lsnotes', 'ttchanges', 'cal', 'hrtt', 'hrttchg', 'syllabus', 'lsplan', 'plans', 'selfstudy', 'meetings'].map((k) => F[k]()),
+    ...['year', 'classes', 'moves', 'initials', 'lessons', 'seats', 'hrperiods', 'hrdone', 'notes', 'items', 'lsnotes', 'ttchanges', 'cal', 'hrtt', 'hrttchg', 'syllabus', 'lsplan', 'plans', 'selfstudy', 'meetings', 'quizzes'].map((k) => F[k]()),
     F.hratt(ym), F.lsatt(ym), F.picks(ym)];
 };
 // 月ごとのファイルのうち、端末の中にあるもの（prefix は 'lsatt' など）

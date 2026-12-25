@@ -10,6 +10,8 @@ import { $, esc, md, todayK, addDays, pref, setPref } from '../util.js';
 import * as C from '../calendar.js';
 import * as S from '../syllabus.js';
 import * as AW from '../away.js';
+import { at as quizAt } from '../quiz.js';
+import { lessonLine } from './quiz.js';
 import { modal, closeModal, toast, backBtn } from '../ui.js';
 
 const SCOL = { ab: 'var(--danger)', la: 'var(--warn)', sus: 'var(--sus)', off: 'var(--off)' };
@@ -136,6 +138,7 @@ function contentCard(c) {
   const { T, pl, e } = progOf(c);
   let sub = '';
   let main = '';
+  const qz = quizAt(c.d, c.p, c.L.id);   // この時間の小テスト
   const self = AW.selfAt(c.d, c.p, c.L.id);   // 出張・年休の時間
   const away = AW.awayAt(c.d, c.p);
   if (c.L.nosyl) main = '';
@@ -148,7 +151,7 @@ function contentCard(c) {
     const rest = Math.max(0, pl.list.length - e.parts[e.parts.length - 1].i);
     const q = S.quizOf(pl.list, e);
     main = e.parts.map((pt) => partHTML(pl.list, pt)).join('')
-      + (q ? `<p class="lline qz">${esc(S.quizLabel(q))}</p>` : '')
+      + (q && !qz ? `<p class="lline qz">${esc(S.quizLabel(q))}</p>` : '')
       + `<p class="lline">${esc(ex.name)}${ex.from ? `（${md(ex.from)}〜）` : ''}まで　授業あと<b>${left}</b>回・シラバスあと<b>${rest}</b>回</p>`
       + shortLine(pl)
       + (e.post ? `<p class="lline carry">延期: ${e.post === 'shift' ? '次回以降を1回ずつ後ろへ' : '次回にまとめてやる'}</p>` : '')
@@ -160,7 +163,7 @@ function contentCard(c) {
       + (self.adv ? main : c.L.nosyl || !pl?.list.length ? '' : '<p class="lline muted">シラバスの回は、次の授業に回ります</p>');
   } else if (c.L.nosyl && !n && !pv) main = '<p class="lline muted">この授業はシラバスを使いません。メモは下の「メモ」から書けます。</p>';
   return `<div class="card c-memo"><h3>${c.L.nosyl ? '授業メモ' : '授業内容'}${sub ? `<span class="muted">${sub}</span>` : ''}</h3>
-  <div class="body">${main}
+  <div class="body">${qz ? lessonLine(qz) : ''}${main}
     ${n ? `<p class="sub">この時間のメモ</p><p class="lmemo">${esc(n.text)}</p>` : ''}
     ${pv ? `<p class="sub">前回のメモ ${md(pv.date)} ${pv.p}限</p><p class="lmemo pv">${esc(pv.text)}</p>` : ''}</div>
   <div class="acts3 a4">${away ? `<button class="btn ${self?.left ? 'warnb' : ''}" data-act="aw-one" data-v="${c.d}|${c.p}|${esc(c.L.id)}">自習課題</button>` : ''}${self && !self.adv ? '' : `<button class="btn" data-act="l-post" ${!c.L.nosyl && e && pl.list.length ? '' : 'disabled'}>次回に延期</button>`}<button class="btn" data-act="l-memo">${n ? 'メモを直す' : 'メモ'}</button><button class="btn" data-act="l-prog-open">進度</button><button class="btn" data-act="l-past">過去の記録</button></div></div>`;

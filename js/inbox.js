@@ -11,10 +11,11 @@
 import * as store from './store.js';
 import { COMMON } from './model.js';
 import { KINDS } from './away.js';
+import { clean as cleanQuiz } from './quiz.js';
 import { md, D, WD, isDateK, isTime } from './util.js';
 
-const ALLOWED = /^\d{4}\/(year|classes|moves|lessons|seats|ttchanges|cal|hrtt|hrttchg|syllabus)$/;
-const LABEL = { year: '時程・期間', classes: '組', moves: '在籍異動', lessons: '担当授業', seats: '座席配置', ttchanges: '時間割の変更', cal: '年間スケジュール', hrtt: '担任の組の時間割', hrttchg: '担任の組の時間割の変更', syllabus: 'シラバス' };
+const ALLOWED = /^\d{4}\/(year|classes|moves|lessons|seats|ttchanges|cal|hrtt|hrttchg|syllabus|quizzes)$/;
+const LABEL = { year: '時程・期間', classes: '組', moves: '在籍異動', lessons: '担当授業', seats: '座席配置', ttchanges: '時間割の変更', cal: '年間スケジュール', hrtt: '担任の組の時間割', hrttchg: '担任の組の時間割の変更', syllabus: 'シラバス', quizzes: '小テスト' };
 export const BY = 'アビー';
 
 // ---------- 予定・やること（本人も直すもの） ----------
@@ -103,7 +104,10 @@ export async function apply(data, logId, fileName) {
     const f = String(ch.file || '');
     if (GUARDED.test(f)) { await applyGuarded(f, ch, lines); continue; }
     if (!ALLOWED.test(f)) { lines.push(`「${f}」は取り込めない場所なので飛ばしました`); continue; }
-    const puts = (ch.put || []).filter((r) => r && typeof r === 'object' && typeof r.id === 'string' && r.id);
+    let puts = (ch.put || []).filter((r) => r && typeof r === 'object' && typeof r.id === 'string' && r.id);
+    if (f.endsWith('/quizzes')) {   // 形のおかしい小テストは入れない（画面が壊れないように）
+      puts = puts.flatMap((r) => { try { return [cleanQuiz(r, Number(f.slice(0, 4)))]; } catch (e) { lines.push(`小テスト「${String(r.t || r.id)}」は入れませんでした（${e.message}）`); return []; } });
+    }
     await store.putMany(f, puts, BY);
     let removed = 0;
     for (const id of ch.delete || []) {

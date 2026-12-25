@@ -393,7 +393,7 @@ td.hi { color: var(--danger); font-weight: 700; }
 }
 
 /* 下のタブ */
-nav.tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); }
+nav.tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); }
 nav.tabs button { border: 0; background: none; min-height: 52px; font-size: 15px; color: var(--muted); border-top: 3px solid transparent; }
 nav.tabs button.on { color: var(--accent); font-weight: 700; border-top-color: var(--accent); }
 
@@ -497,7 +497,7 @@ button.dvi { min-height: 40px; }
 .yrec.chk { background: var(--warn-soft); border-radius: 6px; padding: 6px 8px; }
 .page > .alert { flex: none; font-size: 14px; padding: 8px 12px; }
 @media (max-width: 600px) { .yd .yr { flex-direction: column; align-items: flex-end; gap: 2px; } }
-@media (max-width: 600px) { nav.tabs button { font-size: 13px; letter-spacing: -.02em; } }
+@media (max-width: 600px) { nav.tabs button { font-size: 12px; letter-spacing: -.04em; padding: 0; white-space: nowrap; } }
 /* 授業内容・延期・進度（v0.5） */
 .lt { margin: 2px 0; font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
 .lt .ln { font: 400 12px var(--font-body); color: var(--muted); margin-right: 6px; }
@@ -702,6 +702,45 @@ em.sfb.ok, .dl em.sfb.ok { color: var(--ok); background: var(--ok-soft); }
 .mtl span { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .mtl b { color: var(--fg); }
 .mtl span.ok, .mtl span.ok b { color: var(--faint); }
+
+/* ---------- 小テスト ---------- */
+.v-qz { grid-template-rows: minmax(0, 1fr); }
+.livb { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; color: var(--accent); border-color: var(--accent); font-weight: 700; flex: none; }
+.qsec { font-size: 16px; margin-top: 6px; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.qsec .muted { font: 400 13px var(--font-body); }
+.qno { margin: 0; font-size: 14px; }
+.chip.lowc.on { background: var(--danger); border-color: var(--danger); color: var(--surface); }
+.qc { border-left: 4px solid var(--lc); }
+.qh { display: flex; align-items: center; gap: 10px; padding: 4px 12px 4px 8px; }
+.qt { flex: 1; border: 0; background: none; text-align: left; min-height: 48px; padding: 4px; display: grid; line-height: 1.35; }
+.qt .muted { font-size: 13px; }
+.qt b { font-size: 16px; overflow-wrap: anywhere; }
+.qh .qs { font-size: 14px; white-space: nowrap; }
+.qr { width: 100%; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; min-height: 44px; padding: 5px 12px; display: grid; grid-template-columns: 2.6em minmax(0, 1.7fr) minmax(0, 1fr) 3.2em; gap: 10px; align-items: center; font-size: 15px; line-height: 1.35; }
+.qr .qn { color: var(--muted); font-size: 13px; }
+.qr .qq, .qr .qa { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qr .qp { text-align: right; font-weight: 700; }
+.qr.low { background: var(--danger-soft); }
+.qr.low .qp, .qd .low { color: var(--danger); }
+.qd { border-top: 1px solid var(--line); padding-top: 8px; }
+.qd h3 { font-size: 15px; display: flex; gap: 12px; align-items: baseline; }
+.qd h3 small { font-weight: 400; color: var(--muted); }
+.qdq { margin: 4px 0 6px; font-size: 17px; white-space: pre-line; overflow-wrap: anywhere; }
+.qd ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.qd li { display: flex; gap: 10px; align-items: baseline; padding: 5px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 16px; overflow-wrap: anywhere; }
+.qd li.ans { border-color: var(--ok); background: var(--ok-soft); font-weight: 700; }
+.qd li em { margin-left: auto; font-style: normal; font-size: 13px; color: var(--ok); white-space: nowrap; }
+.qzl { display: flex; gap: 6px; margin: 2px 0 6px; }
+.qzl > button { flex: 1; text-align: left; color: var(--accent); font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+.qzl .muted { font-weight: 400; font-size: 13px; margin-left: 6px; }
+@media (max-width: 600px) {
+  .qh { gap: 6px; padding: 2px 8px 2px 4px; flex-wrap: wrap; }
+  .qh .qt { flex: 1 0 100%; min-height: 44px; }
+  .qh .qs { margin-left: 4px; margin-right: auto; font-size: 13px; }
+  .qr { grid-template-columns: 2.4em minmax(0, 1fr) 3em; gap: 2px 8px; padding: 6px 8px; }
+  .qr .qa { grid-column: 2; grid-row: 2; font-size: 14px; color: var(--muted); }
+  .qr .qp { grid-column: 3; grid-row: 1 / 3; }
+}
 
 /* ---------- スマホの朝礼・終礼と授業 ----------
    見るのが中心なので、生徒は番号だけの小さなマス（10人ずつ。main.js の tiny）にして、情報を広く出す。画面ごと縦に送る。

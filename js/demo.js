@@ -67,6 +67,7 @@ export async function seed(Y) {
   await seedHomeroom(Y, R);
   await seedLessons(Y, R);
   await seedSyllabus(Y);
+  await seedQuizzes(Y);
   await seedPlans(Y);
   await seedMeetings();
   await lock.presetDemo(DEMO_PIN);
@@ -313,6 +314,32 @@ pHの計算
   const o3 = l3 && S.occurrences(l3, T.from, y);
   if (o3 && o3.length) { const o = o3[o3.length - 1]; plans.push({ id: `${o.k}|${o.p}|L3`, date: o.k, p: o.p, L: 'L3', post: 'merge' }); }
   await store.putMany(`${Y}/lsplan`, plans);
+}
+
+// 小テスト（問題も数字も架空）。これまでの授業に、集計の済んだものと、まだのもの。これからの授業にも1つずつ
+async function seedQuizzes(Y) {
+  const live = 'https://forms.office.com/';
+  const sets = {
+    chem: [
+      { t: '物質の分類', qs: [{ q: '次のうち、単体はどれか。', ch: ['水', '空気', '鉄', '食塩'], a: 2 }, { q: '次のうち、混合物はどれか。', ch: ['海水', '酸素', '二酸化炭素', '銅'], a: 0 }, { q: '砂の混じった水から砂を取り除く操作はどれか。', ch: ['蒸留', 'ろ過', '抽出', '昇華'], a: 1 }] },
+      { t: '原子の構造', qs: [{ q: '原子核をつくる粒子の組み合わせはどれか。', ch: ['陽子と電子', '中性子と電子', '陽子と中性子', '電子だけ'], a: 2 }, { q: '原子番号と等しいものはどれか。', ch: ['陽子の数', '中性子の数', '質量数', '陽子と中性子の数の和'], a: 0 }, { q: '炭素の原子番号は 6 である。\n質量数 13 の炭素原子がもつ中性子の数を、数字だけで答えよ。', a: '7' }] },
+    ],
+    earth: [{ t: '地球の形と大きさ', qs: [{ q: '地球の形に最も近いものはどれか。', ch: ['完全な球', '赤道方向にふくらんだ回転だ円体', '極方向にふくらんだ回転だ円体', '円柱'], a: 1 }, { q: '地球の半径はおよそ何kmか。', ch: ['640km', '6400km', '40000km', '64000km'], a: 1 }] }],
+  };
+  const T = S.term('t5');
+  if (!T) return;
+  const t = todayK();
+  const out = [];
+  for (const [id, set, n] of [['L1', sets.chem, 27], ['L2', sets.chem, 30], ['L3', sets.earth, 15]]) {
+    const occ = S.occurrences(store.get(`${Y}/lessons`, id), T.from, T.to);
+    const past = occ.filter((o) => o.k < t).slice(-3);
+    [...past, ...occ.filter((o) => o.k >= t).slice(0, 2)].forEach((o, i) => {
+      const x = set[i % set.length];
+      const done = i < past.length - 1 || (i < past.length && id === 'L2');
+      out.push({ id: `qz-${id}-${o.k}-${o.p}`, L: id, date: o.k, p: o.p, t: x.t, qs: x.qs, live, ...(done ? { n, ok: x.qs.map((_, j) => Math.round(n * [0.9, 0.72, 0.48][(i + j) % 3])) } : {}) });
+    });
+  }
+  await store.putMany(M.F.quizzes(), out);
 }
 
 // スケジュール帳: 毎週の予定・1回だけの予定・やること（今週を中心に）

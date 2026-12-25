@@ -6,8 +6,8 @@
 
 import { sleep } from './util.js';
 
-export const VERSION = '0.9.17';
-export const DATE = '2026-12-23';
+export const VERSION = '0.9.18';
+export const DATE = '2026-12-25';
 export const state = { latest: '', must: false, busy: false };   // latest: 新しい版があるときだけ、その番号
 
 const FORM = /^\d+\.\d+\.\d+$/;

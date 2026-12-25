@@ -142,6 +142,12 @@ rawPut('inbox/001_test.json', JSON.stringify({ format: 1, title: 'テストの�
   { file: '2026/hrtt', put: [{ id: 'H1-1|2026-04-01', cls: 'H1-1', from: '2026-04-01', days: { 1: ['国語'] } }] },
   { file: '2026/hrttchg', put: [{ id: '2027-01-12|H1-1|1', date: '2027-01-12', cls: 'H1-1', p: 1, to: '自習', t: '自習' }] },
   { file: '2026/syllabus', put: [{ id: '高1 化学基礎|t5', syl: '高1 化学基礎', term: 't5', items: [{ t: '酸と塩基' }, { t: 'pH', q: '小テスト1' }] }] },
+  { file: '2026/quizzes', put: [
+    { id: 'qz-1', L: 'L1', date: '2027-01-14', p: 3, t: '架空', qs: [{ q: '1たす1は', ch: ['1', '2'], a: 1 }, { q: '数字で', a: '3' }], live: 'https://forms.cloud.microsoft/Pages/DesignPageV2.aspx?id=x&analysis=true', n: 10, ok: [9, 5], key: '余計な項目' },
+    { id: 'qz-2', L: 'L1', date: '2027-01-14', p: 3, t: 'リンクが違う', qs: [{ q: 'x', a: '1' }], live: 'https://example.com/' },
+    { id: 'qz-3', L: 'L1', date: '2027-01-14', p: 3, t: '正解が違う', qs: [{ q: 'x', ch: ['1', '2'], a: 2 }] },
+    { id: 'qz-4', L: 'L1', date: '2027-01-14', p: 3, t: '人数が違う', qs: [{ q: 'x', a: '1' }], n: 3, ok: [4] },
+    { id: 'qz-5', L: 'L1', date: '2027-02-30', p: 3, t: '無い日', qs: [{ q: 'x', a: '1' }] }] },
   { file: '2026/lsplan', put: [{ id: '2027-01-13|3|L1', date: '2027-01-13', p: 3, L: 'L1', post: 'shift' }] },
   { file: '2026/plans', put: [{ id: 'p-x', t: '架空', date: '2027-01-13' }] },
   { file: '2026/selfstudy', put: [{ id: '2027-01-13|3|L1', date: '2027-01-13', p: 3, L: 'L1', task: '架空' }] },
@@ -157,6 +163,7 @@ check('6 イニシャルには書かせない', M.initial('H1-1-1') === iniBefor
 check('6 時間割の変更は取り込める・授業の出欠には書かせない', store.get('2026/ttchanges', '2027-01-13|3|L1|cancel')?.kind === 'cancel' && !store.get('2026/lsatt-2027-01', 'x'));
 check('6 年間スケジュール・担任の組の時間割と変更も取り込める', store.get('2026/cal', 'c1')?.cut === true && !!store.get('2026/hrtt', 'H1-1|2026-04-01') && store.get('2026/hrttchg', '2027-01-12|H1-1|1')?.to === '自習' && !!readJson('2026/cal.json').records.c1);
 check('6 シラバスは取り込める・延期の記録には書かせない', store.get('2026/syllabus', '高1 化学基礎|t5')?.items?.[1]?.q === '小テスト1' && !store.get('2026/lsplan', '2027-01-13|3|L1'));
+{ const z = store.get('2026/quizzes', 'qz-1'); check('6 小テストは取り込める・形のおかしいものと余計な項目は入れない', z?.ok?.[1] === 5 && !('key' in z) && !!readJson('2026/quizzes.json').records['qz-1'] && [2, 3, 4, 5].every((i) => !store.get('2026/quizzes', 'qz-' + i)) && log.some((l) => l.lines.filter((x) => /小テスト「.+」は入れませんでした/.test(x)).length === 4)); }
 check('6 スケジュール帳の予定・やることは足せる・自習課題と面談には書かせない', !store.get('2026/meetings', 'm-x') && store.get('2026/plans', 'p-x')?.t === '架空' && !!readJson('2026/plans.json').records['p-x'] && !store.get('2026/selfstudy', '2027-01-13|3|L1') && store.get('common/todos', 't-x')?.t === '架空');
 check('6 パスコードの再設定', !store.get(M.COMMON.lock, 'pin'));
 check('6 取り込んだファイルは移す', kids(ib.id).length === 0 && kids(findPath('ROOT', ['inbox-done']).id).length === 2);

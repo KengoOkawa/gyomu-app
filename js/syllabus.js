@@ -10,6 +10,7 @@ import * as store from './store.js';
 import * as M from './model.js';
 import * as C from './calendar.js';
 import * as AW from './away.js';
+import { at as quizAt } from './quiz.js';
 import { D, addDays } from './util.js';
 
 export const TERM_IDS = ['t1', 't2', 't3', 't4', 't5'];
@@ -128,7 +129,7 @@ export function contentAt(L, k, p, over = null) {
   const e = pl.out.find((o) => o.k === k && o.p === p);
   if (!e) return null;
   const text = e.parts.map((pt) => (pt.carry ? '前回の残り＋' : `第${pt.i + 1}回 ${partText(pl.list, pt.i)}${pt.again ? '（続き）' : ''}`)).join('');
-  const q = quizOf(pl.list, e);
+  const q = quizAt(k, p, L.id)?.t || quizOf(pl.list, e);
   return { text, quiz: q ? quizLabel(q) : '' };
 }
 

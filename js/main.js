@@ -13,6 +13,7 @@ import * as seats from './views/seats.js';
 import * as settings from './views/settings.js';
 import * as hr from './views/homeroom.js';
 import * as ls from './views/lesson.js';
+import * as qz from './views/quiz.js';
 import * as yr from './views/year.js';
 import * as wk from './views/week.js';
 import * as aw from './views/away.js';
@@ -28,7 +29,7 @@ const P = DEMO ? 'g7d.' : 'g7.';
 const ui = { view: sessionStorage.getItem(P + 'view') || 'hr', sub: sessionStorage.getItem(P + 'sub') || 'roster', ysub: sessionStorage.getItem(P + 'ysub') || 'week' };
 const YSUB = { week: { v: wk, t: 'スケジュール帳' }, year: { v: yr, t: '年間スケジュール' }, meet: { v: mt, t: '面談の日程' } };
 if (!YSUB[ui.ysub]) ui.ysub = 'week';
-const VIEWS = { hr: '朝礼・終礼', ls: '授業', yr: '予定', roster: '名簿・座席', set: '設定' };
+const VIEWS = { hr: '朝礼・終礼', ls: '授業', qz: '小テスト', yr: '予定', roster: '名簿・座席', set: '設定' };
 
 // ---------- 描画 ----------
 function renderHead() {
@@ -76,6 +77,7 @@ function view() {
   else if (ui.view === 'set') settings.render(el);
   else if (ui.view === 'yr') YSUB[ui.ysub].v.render(el);
   else if (ui.view === 'hr') hr.render(el);
+  else if (ui.view === 'qz') qz.render(el);
   else ls.render(el);
   if (ui.view === 'ls') ls.renderPanel(true);
   else hr.renderPanel(ui.view === 'hr');
@@ -232,6 +234,7 @@ async function onClick(ev) {
     if (act.startsWith('mt-')) { if (await mt.onClick(act, b)) render(); return; }
     // 出張・年休の日の授業、予定・やることの操作（スケジュール帳・朝礼と終礼の予定・授業の画面から）
     if (act.startsWith('aw-')) { if (await aw.onClick(act, b)) render(); return; }
+    if (act.startsWith('qz-')) { if (qz.onClick(act, b)) render(); return; }   // 小テスト（授業の画面からも）
     if (act.startsWith('w-')) { if (await wk.onClick(act, b)) render(); return; }
     if (ui.view === 'yr') { if (await yr.onClick(act, b, render)) render(); return; }
     if (ui.view === 'set') { if (await settings.onClick(act, b)) render(); return; }
